@@ -1,4 +1,3 @@
-
 package ru.sberegai.app
 
 import android.app.Activity
@@ -20,13 +19,13 @@ class MainActivity : Activity() {
     private val green = Color.rgb(32, 160, 105)
     private val dark = Color.rgb(35, 45, 40)
     private val gray = Color.rgb(125, 135, 130)
-    private val background = Color.rgb(246, 249, 247)
+    private val bgColor = Color.rgb(246, 249, 247)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
-        window.statusBarColor = background
-        window.navigationBarColor = background
+        window.statusBarColor = bgColor
+        window.navigationBarColor = bgColor
         window.decorView.systemUiVisibility =
             View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR or
             View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
@@ -34,7 +33,7 @@ class MainActivity : Activity() {
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(20), dp(20), dp(20), dp(16))
-            setBackgroundColor(background)
+            setBackgroundColor(bgColor)
         }
 
         val scroll = ScrollView(this)
@@ -57,7 +56,7 @@ class MainActivity : Activity() {
         val mainCard = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(20), dp(20), dp(20), dp(20))
-            background = rounded(green, 22)
+            setBackgroundDrawable(rounded(green, 22))
         }
 
         mainCard.addView(
