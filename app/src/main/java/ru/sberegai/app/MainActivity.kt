@@ -433,7 +433,7 @@ ReminderScheduler.schedule(this)
     }
 
     val icon = TextView(this).apply {
-        text = when {
+        this.text = when {
             color == red -> "−"
             color == green -> "+"
             else -> "•"
