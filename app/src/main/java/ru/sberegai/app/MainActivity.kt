@@ -391,16 +391,20 @@ ReminderScheduler.schedule(this)
         }
 
         for (operation in operations) {
-            addHistoryRow(
-                if (operation.type == "expense") {
-                    "− ${money(operation.amount)}"
-                } else {
-                    "+ ${money(operation.amount)}"
-                },
-                if (operation.type == "expense") red else green,
-                formatDate(operation.date)
-            )
-        }
+    val color = when (operation.type) {
+        "expense" -> red
+        "saving" -> Color.rgb(45, 115, 210)
+        else -> green
+    }
+
+    val sign = if (operation.type == "expense") "−" else "+"
+
+    addHistoryRow(
+        "$sign ${money(operation.amount)}",
+        color,
+        formatDate(operation.date)
+    )
+}
 
         // Старые операции без дат сохраняются в истории
 
@@ -417,39 +421,83 @@ ReminderScheduler.schedule(this)
     }
 
     private fun addHistoryRow(
-        text: String,
-        color: Int,
-        date: String
-    ) {
-        val row = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(0, dp(8), 0, dp(8))
-        }
-
-        row.addView(
-            label(text, 16f, color).apply {
-                typeface = Typeface.DEFAULT_BOLD
-            }
-        )
-
-        row.addView(
-            label(date, 11f, gray)
-        )
-
-        historyContainer.addView(row)
-
-        val divider = View(this).apply {
-            setBackgroundColor(Color.rgb(230, 235, 231))
-        }
-
-        historyContainer.addView(
-            divider,
-            LinearLayout.LayoutParams(
-                -1,
-                dp(1)
-            )
-        )
+    text: String,
+    color: Int,
+    date: String
+) {
+    val row = LinearLayout(this).apply {
+        orientation = LinearLayout.HORIZONTAL
+        gravity = Gravity.CENTER_VERTICAL
+        setPadding(dp(14), dp(13), dp(14), dp(13))
+        setBackgroundDrawable(rounded(Color.WHITE, 18))
     }
+
+    val icon = TextView(this).apply {
+        text = when {
+            color == red -> "−"
+            color == green -> "+"
+            else -> "•"
+        }
+        textSize = 23f
+        gravity = Gravity.CENTER
+        setTextColor(color)
+        typeface = Typeface.DEFAULT_BOLD
+        setBackgroundDrawable(rounded(
+            Color.argb(28,
+                Color.red(color),
+                Color.green(color),
+                Color.blue(color)
+            ), 14
+        ))
+    }
+
+    row.addView(
+        icon,
+        LinearLayout.LayoutParams(dp(42), dp(42))
+    )
+
+    val details = LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL
+        setPadding(dp(12), 0, 0, 0)
+    }
+
+    details.addView(
+        label(
+            when {
+                color == red -> "Расход"
+                color == green -> "Пополнение"
+                else -> "Операция"
+            },
+            14f,
+            dark
+        ).apply {
+            typeface = Typeface.DEFAULT_BOLD
+        }
+    )
+
+    details.addView(label(date, 11f, gray))
+
+    row.addView(
+        details,
+        LinearLayout.LayoutParams(0, -2, 1f)
+    )
+
+    row.addView(
+        label(text, 15f, color).apply {
+            typeface = Typeface.DEFAULT_BOLD
+        }
+    )
+
+    historyContainer.addView(
+        row,
+        LinearLayout.LayoutParams(
+            -1,
+            -2
+        ).apply {
+            bottomMargin = dp(9)
+        }
+    )
+}
 
     private fun showHistory() {
         val dialog = createDialog()
