@@ -130,7 +130,7 @@ class MainActivity : Activity() {
             setPadding(0, dp(18), 0, dp(10))
         }
 
-        content.addView(historyText)
+        historyText.maxLines = 100
 
         scroll.addView(content)
         root.addView(
@@ -147,7 +147,7 @@ class MainActivity : Activity() {
 
     private fun showExpenseDialog() {
         val input = EditText(this).apply {
-            hint = "Например, 500"
+            hint = "Например, 200"
             inputType = 8194
         }
 
@@ -169,11 +169,19 @@ class MainActivity : Activity() {
             
 
                     totalText.text = String.format("%.2f ₽", total)
-                    historyText.text =
-                        "− ${String.format("%.2f", amount)} ₽"
-                         prefs.edit()
-                  .putString("history", historyText.text.toString())
-                 .apply()
+                    val oldHistory = prefs.getString("history", "") ?: ""
+
+val newOperation = "− ${String.format("%.2f", amount)} ₽"
+
+historyText.text = if (oldHistory.isBlank()) {
+    newOperation
+} else {
+    "$newOperation\n$oldHistory"
+}
+
+prefs.edit()
+    .putString("history", historyText.text.toString())
+    .apply()
                 } else {
                     Toast.makeText(
                         this,
