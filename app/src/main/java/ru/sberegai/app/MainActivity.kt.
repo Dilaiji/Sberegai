@@ -57,7 +57,7 @@ class MainActivity : Activity() {
         val mainCard = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(20), dp(20), dp(20), dp(20))
-            background = rounded(green, 22)
+            this.background = rounded(green, 22)
         }
 
         mainCard.addView(
