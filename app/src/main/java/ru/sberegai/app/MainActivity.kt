@@ -13,6 +13,9 @@ import android.widget.*
 class MainActivity : Activity() {
 
     private var total = 0.0
+    private val prefs by lazy {
+    getSharedPreferences("sberegai_data", MODE_PRIVATE)
+    }
     private lateinit var totalText: TextView
     private lateinit var historyText: TextView
 
@@ -23,7 +26,7 @@ class MainActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-
+    total = prefs.getFloat("total", 0f).toDouble()
         window.statusBarColor = bgColor
         window.navigationBarColor = bgColor
         window.decorView.systemUiVisibility =
@@ -64,7 +67,7 @@ class MainActivity : Activity() {
         )
 
         totalText = TextView(this).apply {
-            text = "0 ₽"
+            text = String.format("%.2f ₽", total)
             textSize = 36f
             setTextColor(Color.WHITE)
             typeface = Typeface.DEFAULT_BOLD
@@ -159,6 +162,12 @@ class MainActivity : Activity() {
 
                 if (amount != null && amount > 0) {
                     total += amount
+                    prefs.edit()
+                   .putFloat("total", total.toFloat())
+                   .apply()
+   
+            
+
                     totalText.text = String.format("%.2f ₽", total)
                     historyText.text =
                         "− ${String.format("%.2f", amount)} ₽"
