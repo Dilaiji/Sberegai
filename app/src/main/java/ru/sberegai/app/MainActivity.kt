@@ -171,6 +171,9 @@ class MainActivity : Activity() {
                     totalText.text = String.format("%.2f ₽", total)
                     historyText.text =
                         "− ${String.format("%.2f", amount)} ₽"
+                         prefs.edit()
+                  .putString("history", historyText.text.toString())
+                 .apply()
                 } else {
                     Toast.makeText(
                         this,
