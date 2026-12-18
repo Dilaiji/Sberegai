@@ -593,8 +593,31 @@ ReminderScheduler.schedule(this)
         showDialogWindow(dialog)
     }
 
+    
+    // Добавление обычного дохода
+
+    private fun showIncomeDialog() {
+        showAmountDialog(
+            "Новый доход",
+            "Сколько получил?",
+            "Например, 15000",
+            "Сохранить"
+        ) { amount ->
+            addOperation(amount, "income")
+            updateScreen()
+
+            Toast.makeText(
+                this,
+                "Доход сохранён!",
+                Toast.LENGTH_SHORT
+            ).show()
+        }
+    }
+
     // Добавление расхода
 
+
+    
     private fun showExpenseDialog() {
         showAmountDialog(
             "Новый расход",
