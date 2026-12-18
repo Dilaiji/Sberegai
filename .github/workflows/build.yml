@@ -1,4 +1,3 @@
-
 name: Build Sberegai APK
 
 on:
@@ -29,8 +28,11 @@ jobs:
       - name: Prepare signing key
         env:
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
         run: |
           echo "$KEYSTORE_BASE64" | base64 --decode > app/release-key.jks
+          ls -l app/release-key.jks
+          keytool -list -keystore app/release-key.jks -alias sberegai -storepass "$KEYSTORE_PASSWORD"
 
       - name: Build signed APK
         env:
@@ -43,3 +45,4 @@ jobs:
         with:
           name: Sberegai-APK
           path: app/build/outputs/apk/release/app-release.apk
+          
