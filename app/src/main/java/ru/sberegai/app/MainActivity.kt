@@ -1,3 +1,4 @@
+
 package ru.sberegai.app
 
 import android.app.Activity
@@ -13,9 +14,13 @@ import android.widget.*
 class MainActivity : Activity() {
 
     private var total = 0.0
+    private var savings = 0.0
+    private var goal = 0.0
+
     private val prefs by lazy {
-    getSharedPreferences("sberegai_data", MODE_PRIVATE)
+        getSharedPreferences("sberegai_data", MODE_PRIVATE)
     }
+
     private lateinit var totalText: TextView
     private lateinit var historyText: TextView
 
@@ -26,7 +31,11 @@ class MainActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-    total = prefs.getFloat("total", 0f).toDouble()
+
+        total = prefs.getFloat("total", 0f).toDouble()
+        savings = prefs.getFloat("savings", 0f).toDouble()
+        goal = prefs.getFloat("goal", 0f).toDouble()
+
         window.statusBarColor = bgColor
         window.navigationBarColor = bgColor
         window.decorView.systemUiVisibility =
@@ -87,14 +96,18 @@ class MainActivity : Activity() {
         }
 
         cards.addView(
-            makeCard("Расходы", "Записывай покупки", 1f),
+            makeCard("Расходы", "Записывай покупки") {
+                showHistory()
+            },
             LinearLayout.LayoutParams(0, dp(110), 1f).apply {
                 marginEnd = dp(7)
             }
         )
 
         cards.addView(
-            makeCard("Накопления", "Копи на мечту", 1f),
+            makeCard("Накопления", "Копи на мечту") {
+                showSavingsDialog()
+            },
             LinearLayout.LayoutParams(0, dp(110), 1f).apply {
                 marginStart = dp(7)
             }
@@ -109,7 +122,7 @@ class MainActivity : Activity() {
             gravity = Gravity.CENTER
             setTextColor(Color.WHITE)
             typeface = Typeface.DEFAULT_BOLD
-            background = rounded(green, 16)
+            setBackgroundDrawable(rounded(green, 16))
             setPadding(dp(15), dp(17), dp(15), dp(17))
             setOnClickListener {
                 showExpenseDialog()
@@ -124,15 +137,18 @@ class MainActivity : Activity() {
         )
 
         historyText = TextView(this).apply {
-            text = prefs.getString("history", "Пока операций нет") ?: "Пока операций нет"
+            text = prefs.getString("history", "Пока операций нет")
+                ?: "Пока операций нет"
             textSize = 15f
             setTextColor(gray)
             setPadding(0, dp(18), 0, dp(10))
+            maxLines = 100
         }
 
-        historyText.maxLines = 100
+        content.addView(historyText)
 
         scroll.addView(content)
+
         root.addView(
             scroll,
             LinearLayout.LayoutParams(
@@ -162,26 +178,14 @@ class MainActivity : Activity() {
 
                 if (amount != null && amount > 0) {
                     total += amount
+
                     prefs.edit()
-                   .putFloat("total", total.toFloat())
-                   .apply()
-   
-            
+                        .putFloat("total", total.toFloat())
+                        .apply()
 
                     totalText.text = String.format("%.2f ₽", total)
-                    val oldHistory = prefs.getString("history", "") ?: ""
 
-val newOperation = "− ${String.format("%.2f", amount)} ₽"
-
-historyText.text = if (oldHistory.isBlank()) {
-    newOperation
-} else {
-    "$newOperation\n$oldHistory"
-}
-
-prefs.edit()
-    .putString("history", historyText.text.toString())
-    .apply()
+                    addHistory("− ${String.format("%.2f", amount)} ₽")
                 } else {
                     Toast.makeText(
                         this,
@@ -194,16 +198,159 @@ prefs.edit()
             .show()
     }
 
+    private fun showHistory() {
+        val history = prefs.getString("history", "")
+            ?: ""
+
+        AlertDialog.Builder(this)
+            .setTitle("Все операции")
+            .setMessage(
+                if (history.isBlank()) {
+                    "Пока операций нет"
+                } else {
+                    history
+                }
+            )
+            .setPositiveButton("Закрыть", null)
+            .show()
+    }
+
+    private fun showSavingsDialog() {
+        val message = """
+            Накоплено: ${String.format("%.2f", savings)} ₽
+
+            Цель: ${
+                if (goal > 0) String.format("%.2f ₽", goal)
+                else "ещё не задана"
+            }
+        """.trimIndent()
+
+        AlertDialog.Builder(this)
+            .setTitle("Мои накопления")
+            .setMessage(message)
+            .setPositiveButton("Добавить деньги") { _, _ ->
+                showSavingsAmountDialog()
+            }
+            .setNeutralButton("Изменить цель") { _, _ ->
+                showGoalDialog()
+            }
+            .setNegativeButton("Закрыть", null)
+            .show()
+    }
+
+    private fun showSavingsAmountDialog() {
+        val input = EditText(this).apply {
+            hint = "Например, 1000"
+            inputType = 8194
+        }
+
+        AlertDialog.Builder(this)
+            .setTitle("Новое накопление")
+            .setMessage("Сколько добавить?")
+            .setView(input)
+            .setPositiveButton("Сохранить") { _, _ ->
+                val amount = input.text.toString()
+                    .replace(",", ".")
+                    .toDoubleOrNull()
+
+                if (amount != null && amount > 0) {
+                    savings += amount
+
+                    prefs.edit()
+                        .putFloat("savings", savings.toFloat())
+                        .apply()
+
+                    addHistory("+ ${String.format("%.2f", amount)} ₽ (накопления)")
+
+                    Toast.makeText(
+                        this,
+                        "Накопление сохранено!",
+                        Toast.LENGTH_SHORT
+                    ).show()
+                } else {
+                    Toast.makeText(
+                        this,
+                        "Введи корректную сумму",
+                        Toast.LENGTH_SHORT
+                    ).show()
+                }
+            }
+            .setNegativeButton("Отмена", null)
+            .show()
+    }
+
+    private fun showGoalDialog() {
+        val input = EditText(this).apply {
+            hint = "Например, 50000"
+            inputType = 8194
+            if (goal > 0) {
+                setText(goal.toString())
+            }
+        }
+
+        AlertDialog.Builder(this)
+            .setTitle("Цель накопления")
+            .setMessage("Сколько хочешь накопить?")
+            .setView(input)
+            .setPositiveButton("Сохранить") { _, _ ->
+                val amount = input.text.toString()
+                    .replace(",", ".")
+                    .toDoubleOrNull()
+
+                if (amount != null && amount > 0) {
+                    goal = amount
+
+                    prefs.edit()
+                        .putFloat("goal", goal.toFloat())
+                        .apply()
+
+                    Toast.makeText(
+                        this,
+                        "Цель сохранена!",
+                        Toast.LENGTH_SHORT
+                    ).show()
+                } else {
+                    Toast.makeText(
+                        this,
+                        "Введи корректную сумму",
+                        Toast.LENGTH_SHORT
+                    ).show()
+                }
+            }
+            .setNegativeButton("Отмена", null)
+            .show()
+    }
+
+    private fun addHistory(operation: String) {
+        val oldHistory = prefs.getString("history", "") ?: ""
+
+        historyText.text = if (oldHistory.isBlank()) {
+            operation
+        } else {
+            "$operation\n$oldHistory"
+        }
+
+        prefs.edit()
+            .putString("history", historyText.text.toString())
+            .apply()
+    }
+
     private fun makeCard(
         title: String,
         description: String,
-        weight: Float
+        action: () -> Unit
     ): LinearLayout {
         return LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER_VERTICAL
             setPadding(dp(14), dp(14), dp(14), dp(14))
-            background = rounded(Color.WHITE, 18)
+            setBackgroundDrawable(rounded(Color.WHITE, 18))
+            isClickable = true
+            isFocusable = true
+
+            setOnClickListener {
+                action()
+            }
 
             addView(
                 label(title, 17f, dark).apply {
