@@ -124,7 +124,7 @@ class MainActivity : Activity() {
         )
 
         historyText = TextView(this).apply {
-            text = "Пока операций нет"
+            text = prefs.getString("history", "Пока операций нет") ?: "Пока операций нет"
             textSize = 15f
             setTextColor(gray)
             setPadding(0, dp(18), 0, dp(10))
