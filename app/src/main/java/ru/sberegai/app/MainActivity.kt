@@ -1,15 +1,22 @@
-
 package ru.sberegai.app
 
 import android.app.Activity
-import android.app.AlertDialog
+import android.app.Dialog
 import android.graphics.Color
 import android.graphics.Typeface
+import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
 import android.view.Gravity
 import android.view.View
+import android.view.Window
 import android.widget.*
+import org.json.JSONArray
+import org.json.JSONObject
+import java.text.SimpleDateFormat
+import java.util.Calendar
+import java.util.Date
+import java.util.Locale
 
 class MainActivity : Activity() {
 
@@ -21,13 +28,24 @@ class MainActivity : Activity() {
         getSharedPreferences("sberegai_data", MODE_PRIVATE)
     }
 
-    private lateinit var totalText: TextView
-    private lateinit var historyText: TextView
+    private lateinit var monthText: TextView
+    private lateinit var weekText: TextView
+    private lateinit var savingsCardText: TextView
+    private lateinit var historyContainer: LinearLayout
 
     private val green = Color.rgb(32, 160, 105)
     private val dark = Color.rgb(35, 45, 40)
     private val gray = Color.rgb(125, 135, 130)
+    private val red = Color.rgb(210, 65, 65)
     private val bgColor = Color.rgb(246, 249, 247)
+
+    private data class Operation(
+        val amount: Double,
+        val type: String,
+        val date: Long
+    )
+
+    private val operations = mutableListOf<Operation>()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -35,6 +53,8 @@ class MainActivity : Activity() {
         total = prefs.getFloat("total", 0f).toDouble()
         savings = prefs.getFloat("savings", 0f).toDouble()
         goal = prefs.getFloat("goal", 0f).toDouble()
+
+        loadOperations()
 
         window.statusBarColor = bgColor
         window.navigationBarColor = bgColor
@@ -49,6 +69,7 @@ class MainActivity : Activity() {
         }
 
         val scroll = ScrollView(this)
+
         val content = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
         }
@@ -59,37 +80,97 @@ class MainActivity : Activity() {
             setTextColor(dark)
             typeface = Typeface.DEFAULT_BOLD
         }
+
         content.addView(header)
 
-        val subtitle = label("ТВОИ ДЕНЬГИ ПОД КОНТРОЛЕМ", 12f, gray)
+        val subtitle = label(
+            "ТВОИ ДЕНЬГИ ПОД КОНТРОЛЕМ",
+            12f,
+            gray
+        )
+
         subtitle.setPadding(0, dp(5), 0, dp(22))
         content.addView(subtitle)
 
+        // Карточка расходов: месяц и неделя
+
         val mainCard = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(20), dp(20), dp(20), dp(20))
+            setPadding(dp(18), dp(18), dp(18), dp(18))
             setBackgroundDrawable(rounded(green, 22))
         }
 
         mainCard.addView(
-            label("МОИ РАСХОДЫ ЗА МЕСЯЦ", 12f, Color.WHITE)
+            label("МОИ РАСХОДЫ", 12f, Color.WHITE)
         )
 
-        totalText = TextView(this).apply {
-            text = String.format("%.2f ₽", total)
-            textSize = 36f
+        mainCard.addView(space(15))
+
+        val statistics = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+
+        val monthColumn = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+        }
+
+        monthColumn.addView(
+            label("ЗА МЕСЯЦ", 12f, Color.WHITE)
+        )
+
+        monthText = TextView(this).apply {
+            textSize = 29f
             setTextColor(Color.WHITE)
             typeface = Typeface.DEFAULT_BOLD
-            setPadding(0, dp(12), 0, dp(8))
+            setPadding(0, dp(7), 0, 0)
         }
-        mainCard.addView(totalText)
 
-        mainCard.addView(
-            label("Начни следить за своими расходами", 13f, Color.WHITE)
+        monthColumn.addView(monthText)
+
+        val divider = View(this).apply {
+            setBackgroundColor(Color.argb(120, 255, 255, 255))
+        }
+
+        val weekColumn = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(12), 0, 0, 0)
+        }
+
+        weekColumn.addView(
+            label("ЗА НЕДЕЛЮ", 11f, Color.WHITE)
         )
+
+        weekText = TextView(this).apply {
+            textSize = 19f
+            setTextColor(Color.WHITE)
+            typeface = Typeface.DEFAULT_BOLD
+            setPadding(0, dp(7), 0, 0)
+        }
+
+        weekColumn.addView(weekText)
+
+        statistics.addView(
+            monthColumn,
+            LinearLayout.LayoutParams(0, -2, 2f)
+        )
+
+        statistics.addView(
+            divider,
+            LinearLayout.LayoutParams(dp(1), dp(55))
+        )
+
+        statistics.addView(
+            weekColumn,
+            LinearLayout.LayoutParams(0, -2, 1f)
+        )
+
+        mainCard.addView(statistics)
 
         content.addView(mainCard)
         content.addView(space(18))
+
+        // Карточки
 
         val cards = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -99,22 +180,34 @@ class MainActivity : Activity() {
             makeCard("Расходы", "Записывай покупки") {
                 showHistory()
             },
-            LinearLayout.LayoutParams(0, dp(110), 1f).apply {
+            LinearLayout.LayoutParams(0, dp(125), 1f).apply {
                 marginEnd = dp(7)
             }
         )
 
+        val savingsCard = makeCard(
+            "Накопления",
+            ""
+        ) {
+            showSavingsDialog()
+        }
+
+        savingsCardText = label("", 12f, gray)
+
+        savingsCard.addView(space(7))
+        savingsCard.addView(savingsCardText)
+
         cards.addView(
-            makeCard("Накопления", "Копи на мечту") {
-                showSavingsDialog()
-            },
-            LinearLayout.LayoutParams(0, dp(110), 1f).apply {
+            savingsCard,
+            LinearLayout.LayoutParams(0, dp(125), 1f).apply {
                 marginStart = dp(7)
             }
         )
 
         content.addView(cards)
         content.addView(space(20))
+
+        // Кнопка добавления расхода
 
         val addButton = TextView(this).apply {
             text = "+  Добавить расход"
@@ -124,6 +217,7 @@ class MainActivity : Activity() {
             typeface = Typeface.DEFAULT_BOLD
             setBackgroundDrawable(rounded(green, 16))
             setPadding(dp(15), dp(17), dp(15), dp(17))
+
             setOnClickListener {
                 showExpenseDialog()
             }
@@ -136,16 +230,12 @@ class MainActivity : Activity() {
             label("ПОСЛЕДНИЕ ОПЕРАЦИИ", 13f, gray)
         )
 
-        historyText = TextView(this).apply {
-            text = prefs.getString("history", "Пока операций нет")
-                ?: "Пока операций нет"
-            textSize = 15f
-            setTextColor(gray)
-            setPadding(0, dp(18), 0, dp(10))
-            maxLines = 100
+        historyContainer = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(0, dp(12), 0, dp(10))
         }
 
-        content.addView(historyText)
+        content.addView(historyContainer)
 
         scroll.addView(content)
 
@@ -159,181 +249,618 @@ class MainActivity : Activity() {
         )
 
         setContentView(root)
+
+        updateScreen()
     }
 
-    private fun showExpenseDialog() {
-        val input = EditText(this).apply {
-            hint = "Например, 200"
-            inputType = 8194
+    // Загрузка новых операций
+
+    private fun loadOperations() {
+        operations.clear()
+
+        val saved = prefs.getString("operations", "[]") ?: "[]"
+
+        try {
+            val array = JSONArray(saved)
+
+            for (i in 0 until array.length()) {
+                val item = array.getJSONObject(i)
+
+                operations.add(
+                    Operation(
+                        item.getDouble("amount"),
+                        item.getString("type"),
+                        item.getLong("date")
+                    )
+                )
+            }
+        } catch (_: Exception) {
+            operations.clear()
         }
-
-        AlertDialog.Builder(this)
-            .setTitle("Новый расход")
-            .setMessage("Сколько потратил?")
-            .setView(input)
-            .setPositiveButton("Добавить") { _, _ ->
-                val amount = input.text.toString()
-                    .replace(",", ".")
-                    .toDoubleOrNull()
-
-                if (amount != null && amount > 0) {
-                    total += amount
-
-                    prefs.edit()
-                        .putFloat("total", total.toFloat())
-                        .apply()
-
-                    totalText.text = String.format("%.2f ₽", total)
-
-                    addHistory("− ${String.format("%.2f", amount)} ₽")
-                } else {
-                    Toast.makeText(
-                        this,
-                        "Введи корректную сумму",
-                        Toast.LENGTH_SHORT
-                    ).show()
-                }
-            }
-            .setNegativeButton("Отмена", null)
-            .show()
     }
 
-    private fun showHistory() {
-        val history = prefs.getString("history", "")
-            ?: ""
+    // Сохранение операций
 
-        AlertDialog.Builder(this)
-            .setTitle("Все операции")
-            .setMessage(
-                if (history.isBlank()) {
-                    "Пока операций нет"
-                } else {
-                    history
-                }
-            )
-            .setPositiveButton("Закрыть", null)
-            .show()
-    }
+    private fun saveOperations() {
+        val array = JSONArray()
 
-    private fun showSavingsDialog() {
-        val message = """
-            Накоплено: ${String.format("%.2f", savings)} ₽
+        for (operation in operations) {
+            val item = JSONObject()
 
-            Цель: ${
-                if (goal > 0) String.format("%.2f ₽", goal)
-                else "ещё не задана"
-            }
-        """.trimIndent()
+            item.put("amount", operation.amount)
+            item.put("type", operation.type)
+            item.put("date", operation.date)
 
-        AlertDialog.Builder(this)
-            .setTitle("Мои накопления")
-            .setMessage(message)
-            .setPositiveButton("Добавить деньги") { _, _ ->
-                showSavingsAmountDialog()
-            }
-            .setNeutralButton("Изменить цель") { _, _ ->
-                showGoalDialog()
-            }
-            .setNegativeButton("Закрыть", null)
-            .show()
-    }
-
-    private fun showSavingsAmountDialog() {
-        val input = EditText(this).apply {
-            hint = "Например, 1000"
-            inputType = 8194
-        }
-
-        AlertDialog.Builder(this)
-            .setTitle("Новое накопление")
-            .setMessage("Сколько добавить?")
-            .setView(input)
-            .setPositiveButton("Сохранить") { _, _ ->
-                val amount = input.text.toString()
-                    .replace(",", ".")
-                    .toDoubleOrNull()
-
-                if (amount != null && amount > 0) {
-                    savings += amount
-
-                    prefs.edit()
-                        .putFloat("savings", savings.toFloat())
-                        .apply()
-
-                    addHistory("+ ${String.format("%.2f", amount)} ₽ (накопления)")
-
-                    Toast.makeText(
-                        this,
-                        "Накопление сохранено!",
-                        Toast.LENGTH_SHORT
-                    ).show()
-                } else {
-                    Toast.makeText(
-                        this,
-                        "Введи корректную сумму",
-                        Toast.LENGTH_SHORT
-                    ).show()
-                }
-            }
-            .setNegativeButton("Отмена", null)
-            .show()
-    }
-
-    private fun showGoalDialog() {
-        val input = EditText(this).apply {
-            hint = "Например, 50000"
-            inputType = 8194
-            if (goal > 0) {
-                setText(goal.toString())
-            }
-        }
-
-        AlertDialog.Builder(this)
-            .setTitle("Цель накопления")
-            .setMessage("Сколько хочешь накопить?")
-            .setView(input)
-            .setPositiveButton("Сохранить") { _, _ ->
-                val amount = input.text.toString()
-                    .replace(",", ".")
-                    .toDoubleOrNull()
-
-                if (amount != null && amount > 0) {
-                    goal = amount
-
-                    prefs.edit()
-                        .putFloat("goal", goal.toFloat())
-                        .apply()
-
-                    Toast.makeText(
-                        this,
-                        "Цель сохранена!",
-                        Toast.LENGTH_SHORT
-                    ).show()
-                } else {
-                    Toast.makeText(
-                        this,
-                        "Введи корректную сумму",
-                        Toast.LENGTH_SHORT
-                    ).show()
-                }
-            }
-            .setNegativeButton("Отмена", null)
-            .show()
-    }
-
-    private fun addHistory(operation: String) {
-        val oldHistory = prefs.getString("history", "") ?: ""
-
-        historyText.text = if (oldHistory.isBlank()) {
-            operation
-        } else {
-            "$operation\n$oldHistory"
+            array.put(item)
         }
 
         prefs.edit()
-            .putString("history", historyText.text.toString())
+            .putString("operations", array.toString())
             .apply()
     }
+
+    private fun addOperation(amount: Double, type: String) {
+        operations.add(
+            0,
+            Operation(
+                amount,
+                type,
+                System.currentTimeMillis()
+            )
+        )
+
+        saveOperations()
+    }
+
+    // Подсчёт расходов
+
+    private fun getMonthExpenses(): Double {
+        val calendar = Calendar.getInstance()
+
+        calendar.set(Calendar.DAY_OF_MONTH, 1)
+        calendar.set(Calendar.HOUR_OF_DAY, 0)
+        calendar.set(Calendar.MINUTE, 0)
+        calendar.set(Calendar.SECOND, 0)
+        calendar.set(Calendar.MILLISECOND, 0)
+
+        val start = calendar.timeInMillis
+
+        return operations
+            .filter {
+                it.type == "expense" && it.date >= start
+            }
+            .sumOf { it.amount }
+    }
+
+    private fun getWeekExpenses(): Double {
+        val calendar = Calendar.getInstance()
+
+        calendar.firstDayOfWeek = Calendar.MONDAY
+        calendar.set(Calendar.DAY_OF_WEEK, Calendar.MONDAY)
+        calendar.set(Calendar.HOUR_OF_DAY, 0)
+        calendar.set(Calendar.MINUTE, 0)
+        calendar.set(Calendar.SECOND, 0)
+        calendar.set(Calendar.MILLISECOND, 0)
+
+        val start = calendar.timeInMillis
+
+        return operations
+            .filter {
+                it.type == "expense" && it.date >= start
+            }
+            .sumOf { it.amount }
+    }
+
+    // Обновление главного экрана
+
+    private fun updateScreen() {
+        monthText.text = money(getMonthExpenses())
+        weekText.text = money(getWeekExpenses())
+
+        savingsCardText.text =
+            "Накоплено: ${money(savings)}\nЦель: ${
+                if (goal > 0) money(goal) else "не задана"
+            }"
+
+        updateHistory()
+    }
+
+    // История операций
+
+    private fun updateHistory() {
+        historyContainer.removeAllViews()
+
+        val oldHistory = prefs.getString("history", "") ?: ""
+
+        val oldLines = oldHistory
+            .lines()
+            .filter { it.isNotBlank() }
+
+        if (operations.isEmpty() && oldLines.isEmpty()) {
+            historyContainer.addView(
+                label("Пока операций нет", 14f, gray)
+            )
+            return
+        }
+
+        for (operation in operations) {
+            addHistoryRow(
+                if (operation.type == "expense") {
+                    "− ${money(operation.amount)}"
+                } else {
+                    "+ ${money(operation.amount)}"
+                },
+                if (operation.type == "expense") red else green,
+                formatDate(operation.date)
+            )
+        }
+
+        // Старые операции без дат сохраняются в истории
+
+        for (line in oldLines) {
+            val color = when {
+                line.trim().startsWith("−") -> red
+                line.trim().startsWith("-") -> red
+                line.trim().startsWith("+") -> green
+                else -> gray
+            }
+
+            addHistoryRow(line, color, "Старая операция")
+        }
+    }
+
+    private fun addHistoryRow(
+        text: String,
+        color: Int,
+        date: String
+    ) {
+        val row = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(0, dp(8), 0, dp(8))
+        }
+
+        row.addView(
+            label(text, 16f, color).apply {
+                typeface = Typeface.DEFAULT_BOLD
+            }
+        )
+
+        row.addView(
+            label(date, 11f, gray)
+        )
+
+        historyContainer.addView(row)
+
+        val divider = View(this).apply {
+            setBackgroundColor(Color.rgb(230, 235, 231))
+        }
+
+        historyContainer.addView(
+            divider,
+            LinearLayout.LayoutParams(
+                -1,
+                dp(1)
+            )
+        )
+    }
+
+    private fun showHistory() {
+        val dialog = createDialog()
+
+        val content = dialogContent()
+
+        content.addView(
+            label("Все операции", 22f, dark).apply {
+                typeface = Typeface.DEFAULT_BOLD
+            }
+        )
+
+        content.addView(space(15))
+
+        val list = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+        }
+
+        if (operations.isEmpty() &&
+            (prefs.getString("history", "") ?: "").isBlank()
+        ) {
+            list.addView(
+                label("Пока операций нет", 14f, gray)
+            )
+        } else {
+            for (operation in operations) {
+                val row = LinearLayout(this).apply {
+                    orientation = LinearLayout.VERTICAL
+                    setPadding(0, dp(8), 0, dp(8))
+                }
+
+                val sign = if (operation.type == "expense") "−" else "+"
+
+                val color = if (operation.type == "expense") red else green
+
+                row.addView(
+                    label(
+                        "$sign ${money(operation.amount)}",
+                        17f,
+                        color
+                    ).apply {
+                        typeface = Typeface.DEFAULT_BOLD
+                    }
+                )
+
+                row.addView(
+                    label(formatDate(operation.date), 11f, gray)
+                )
+
+                list.addView(row)
+            }
+
+            val oldHistory = prefs.getString("history", "") ?: ""
+
+            oldHistory.lines()
+                .filter { it.isNotBlank() }
+                .forEach { line ->
+                    val color = when {
+                        line.trim().startsWith("−") -> red
+                        line.trim().startsWith("-") -> red
+                        line.trim().startsWith("+") -> green
+                        else -> gray
+                    }
+
+                    list.addView(
+                        label(line, 14f, color).apply {
+                            setPadding(0, dp(7), 0, dp(7))
+                        }
+                    )
+                }
+        }
+
+        val scroll = ScrollView(this)
+        scroll.addView(list)
+
+        content.addView(
+            scroll,
+            LinearLayout.LayoutParams(
+                -1,
+                dp(300)
+            )
+        )
+
+        content.addView(space(15))
+
+        content.addView(
+            dialogButton("Закрыть") {
+                dialog.dismiss()
+            }
+        )
+
+        dialog.setContentView(content)
+        showDialogWindow(dialog)
+    }
+
+    // Добавление расхода
+
+    private fun showExpenseDialog() {
+        showAmountDialog(
+            "Новый расход",
+            "Сколько потратил?",
+            "Например, 200",
+            "Добавить"
+        ) { amount ->
+
+            total += amount
+
+            prefs.edit()
+                .putFloat("total", total.toFloat())
+                .apply()
+
+            addOperation(amount, "expense")
+
+            updateScreen()
+
+            Toast.makeText(
+                this,
+                "Расход сохранён",
+                Toast.LENGTH_SHORT
+            ).show()
+        }
+    }
+
+    // Окно накоплений
+
+    private fun showSavingsDialog() {
+        val dialog = createDialog()
+        val content = dialogContent()
+
+        content.addView(
+            label("Мои накопления", 22f, dark).apply {
+                typeface = Typeface.DEFAULT_BOLD
+            }
+        )
+
+        content.addView(space(15))
+
+        content.addView(
+            label("Накоплено", 13f, gray)
+        )
+
+        content.addView(
+            label(money(savings), 27f, green).apply {
+                typeface = Typeface.DEFAULT_BOLD
+            }
+        )
+
+        content.addView(space(12))
+
+        content.addView(
+            label(
+                "Цель: ${
+                    if (goal > 0) money(goal) else "ещё не задана"
+                }",
+                16f,
+                dark
+            )
+        )
+
+        if (goal > 0) {
+            content.addView(space(10))
+
+            val progress = (savings / goal * 100)
+                .toInt()
+                .coerceIn(0, 100)
+
+            content.addView(
+                label("Выполнено: $progress%", 13f, gray)
+            )
+
+            val progressBar = ProgressBar(
+                this,
+                null,
+                android.R.attr.progressBarStyleHorizontal
+            ).apply {
+                max = 100
+                this.progress = progress
+                progressTintList =
+                    android.content.res.ColorStateList.valueOf(green)
+            }
+
+            content.addView(
+                progressBar,
+                LinearLayout.LayoutParams(-1, dp(9))
+            )
+        }
+
+        content.addView(space(20))
+
+        content.addView(
+            dialogButton("Добавить деньги") {
+                dialog.dismiss()
+                showSavingsAmountDialog()
+            }
+        )
+
+        content.addView(space(8))
+
+        content.addView(
+            dialogButton("Изменить цель", Color.rgb(235, 242, 237)) {
+                dialog.dismiss()
+                showGoalDialog()
+            }.apply {
+                setTextColor(dark)
+            }
+        )
+
+        content.addView(space(8))
+
+        content.addView(
+            dialogButton("Закрыть", Color.rgb(235, 242, 237)) {
+                dialog.dismiss()
+            }.apply {
+                setTextColor(dark)
+            }
+        )
+
+        dialog.setContentView(content)
+        showDialogWindow(dialog)
+    }
+
+    // Пополнение накоплений
+
+    private fun showSavingsAmountDialog() {
+        showAmountDialog(
+            "Новое накопление",
+            "Сколько добавить?",
+            "Например, 1000",
+            "Сохранить"
+        ) { amount ->
+
+            savings += amount
+
+            prefs.edit()
+                .putFloat("savings", savings.toFloat())
+                .apply()
+
+            addOperation(amount, "saving")
+
+            updateScreen()
+
+            Toast.makeText(
+                this,
+                "Накопление сохранено!",
+                Toast.LENGTH_SHORT
+            ).show()
+        }
+    }
+
+    // Изменение цели
+
+    private fun showGoalDialog() {
+        showAmountDialog(
+            "Цель накопления",
+            "Сколько хочешь накопить?",
+            "Например, 50000",
+            "Сохранить",
+            if (goal > 0) goal.toString() else ""
+        ) { amount ->
+
+            goal = amount
+
+            prefs.edit()
+                .putFloat("goal", goal.toFloat())
+                .apply()
+
+            updateScreen()
+
+            Toast.makeText(
+                this,
+                "Цель сохранена!",
+                Toast.LENGTH_SHORT
+            ).show()
+        }
+    }
+
+    // Универсальное красивое окно ввода суммы
+
+    private fun showAmountDialog(
+        title: String,
+        message: String,
+        hint: String,
+        buttonText: String,
+        initialValue: String = "",
+        onSave: (Double) -> Unit
+    ) {
+        val dialog = createDialog()
+        val content = dialogContent()
+
+        content.addView(
+            label(title, 22f, dark).apply {
+                typeface = Typeface.DEFAULT_BOLD
+            }
+        )
+
+        content.addView(space(8))
+
+        content.addView(
+            label(message, 14f, gray)
+        )
+
+        content.addView(space(15))
+
+        val input = EditText(this).apply {
+            this.hint = hint
+            inputType = 8194
+            textSize = 17f
+            setSingleLine(true)
+            setTextColor(dark)
+            setPadding(dp(14), dp(12), dp(14), dp(12))
+            background = rounded(Color.rgb(240, 245, 241), 12)
+
+            if (initialValue.isNotBlank()) {
+                setText(initialValue)
+            }
+        }
+
+        content.addView(
+            input,
+            LinearLayout.LayoutParams(-1, dp(52))
+        )
+
+        content.addView(space(18))
+
+        content.addView(
+            dialogButton(buttonText) {
+                val amount = input.text.toString()
+                    .replace(",", ".")
+                    .toDoubleOrNull()
+
+                if (amount != null && amount > 0) {
+                    dialog.dismiss()
+                    onSave(amount)
+                } else {
+                    Toast.makeText(
+                        this,
+                        "Введи корректную сумму",
+                        Toast.LENGTH_SHORT
+                    ).show()
+                }
+            }
+        )
+
+        content.addView(space(8))
+
+        content.addView(
+            dialogButton("Отмена", Color.rgb(235, 242, 237)) {
+                dialog.dismiss()
+            }.apply {
+                setTextColor(dark)
+            }
+        )
+
+        dialog.setContentView(content)
+        showDialogWindow(dialog)
+    }
+
+    // Создание диалога
+
+    private fun createDialog(): Dialog {
+        return Dialog(this).apply {
+            requestWindowFeature(Window.FEATURE_NO_TITLE)
+            window?.setBackgroundDrawable(
+                ColorDrawable(Color.TRANSPARENT)
+            )
+        }
+    }
+
+    private fun dialogContent(): LinearLayout {
+        return LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(22), dp(22), dp(22), dp(22))
+            setBackgroundDrawable(
+                rounded(Color.WHITE, 22)
+            )
+        }
+    }
+
+    private fun showDialogWindow(dialog: Dialog) {
+        dialog.show()
+
+        dialog.window?.apply {
+            setBackgroundDrawable(
+                ColorDrawable(Color.TRANSPARENT)
+            )
+
+            setLayout(
+                resources.displayMetrics.widthPixels - dp(40),
+                -2
+            )
+        }
+    }
+
+    // Кнопка диалога
+
+    private fun dialogButton(
+        text: String,
+        color: Int = green,
+        action: () -> Unit
+    ): TextView {
+        return TextView(this).apply {
+            this.text = text
+            textSize = 15f
+            gravity = Gravity.CENTER
+            setTextColor(Color.WHITE)
+            typeface = Typeface.DEFAULT_BOLD
+            setPadding(dp(12), dp(14), dp(12), dp(14))
+            setBackgroundDrawable(rounded(color, 13))
+            isClickable = true
+            isFocusable = true
+
+            setOnClickListener {
+                action()
+            }
+        }
+    }
+
+    // Карточки главного экрана
 
     private fun makeCard(
         title: String,
@@ -358,8 +885,10 @@ class MainActivity : Activity() {
                 }
             )
 
-            addView(space(7))
-            addView(label(description, 12f, gray))
+            if (description.isNotBlank()) {
+                addView(space(7))
+                addView(label(description, 12f, gray))
+            }
         }
     }
 
@@ -373,6 +902,21 @@ class MainActivity : Activity() {
             textSize = size
             setTextColor(color)
         }
+    }
+
+    private fun money(value: Double): String {
+        return String.format(
+            Locale.getDefault(),
+            "%.2f ₽",
+            value
+        )
+    }
+
+    private fun formatDate(time: Long): String {
+        return SimpleDateFormat(
+            "dd.MM.yyyy, HH:mm",
+            Locale.getDefault()
+        ).format(Date(time))
     }
 
     private fun rounded(
