@@ -49,7 +49,14 @@ class MainActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        if (android.os.Build.VERSION.SDK_INT >= 33) {
+    requestPermissions(
+        arrayOf(android.Manifest.permission.POST_NOTIFICATIONS),
+        1002
+    )
+}
 
+ReminderScheduler.schedule(this)
         total = prefs.getFloat("total", 0f).toDouble()
         savings = prefs.getFloat("savings", 0f).toDouble()
         goal = prefs.getFloat("goal", 0f).toDouble()
