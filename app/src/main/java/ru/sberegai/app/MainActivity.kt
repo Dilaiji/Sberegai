@@ -31,6 +31,8 @@ class MainActivity : Activity() {
     private lateinit var monthText: TextView
     private lateinit var weekText: TextView
     private lateinit var savingsCardText: TextView
+    private lateinit var incomeCardText: TextView
+    private lateinit var balanceCardText: TextView
     private lateinit var historyContainer: LinearLayout
 
     private val green = Color.rgb(32, 160, 105)
@@ -40,9 +42,10 @@ class MainActivity : Activity() {
     private val bgColor = Color.rgb(246, 249, 247)
 
     private data class Operation(
-        val amount: Double,
-        val type: String,
-        val date: Long
+        var amount: Double,
+        var type: String,
+        val date: Long,
+        var name: String
     )
 
     private val operations = mutableListOf<Operation>()
@@ -177,44 +180,69 @@ ReminderScheduler.schedule(this)
         content.addView(mainCard)
         content.addView(space(18))
 
-        // Карточки
+        // Карточки доходов и расходов
 
         val cards = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
         }
 
+        val incomeCard = makeCard("Доходы", "Записывай поступления") {
+            showHistory("income")
+        }
+        incomeCardText = label("", 12f, green)
+        incomeCard.addView(space(7))
+        incomeCard.addView(incomeCardText)
+
         cards.addView(
-            makeCard("Расходы", "Записывай покупки") {
-                showHistory()
-            },
+            incomeCard,
             LinearLayout.LayoutParams(0, dp(125), 1f).apply {
                 marginEnd = dp(7)
             }
         )
 
-        val savingsCard = makeCard(
-            "Накопления",
-            ""
-        ) {
-            showSavingsDialog()
-        }
-
-        savingsCardText = label("", 12f, gray)
-
-        savingsCard.addView(space(7))
-        savingsCard.addView(savingsCardText)
-
         cards.addView(
-            savingsCard,
+            makeCard("Расходы", "Записывай покупки") {
+                showHistory("expense")
+            },
             LinearLayout.LayoutParams(0, dp(125), 1f).apply {
                 marginStart = dp(7)
             }
         )
 
         content.addView(cards)
+        content.addView(space(12))
+
+        val savingsCard = makeCard("Накопления", "") {
+            showSavingsDialog()
+        }
+        savingsCardText = label("", 12f, gray)
+        savingsCard.addView(space(7))
+        savingsCard.addView(savingsCardText)
+        content.addView(savingsCard)
+        content.addView(space(12))
+
+        val balanceCard = makeCard("Остаток за месяц", "Доходы минус расходы") { }
+        balanceCardText = label("", 22f, green)
+        balanceCardText.typeface = Typeface.DEFAULT_BOLD
+        balanceCard.addView(space(7))
+        balanceCard.addView(balanceCardText)
+        content.addView(balanceCard)
         content.addView(space(20))
 
-        // Кнопка добавления расхода
+        // Кнопки добавления дохода и расхода
+
+        val addIncomeButton = TextView(this).apply {
+            text = "+  Добавить доход"
+            textSize = 17f
+            gravity = Gravity.CENTER
+            setTextColor(Color.WHITE)
+            typeface = Typeface.DEFAULT_BOLD
+            setBackgroundDrawable(rounded(green, 16))
+            setPadding(dp(15), dp(15), dp(15), dp(15))
+            setOnClickListener { showIncomeDialog() }
+        }
+        content.addView(addIncomeButton)
+        content.addView(space(8))
 
         val addButton = TextView(this).apply {
             text = "+  Добавить расход"
@@ -277,7 +305,13 @@ ReminderScheduler.schedule(this)
                     Operation(
                         item.getDouble("amount"),
                         item.getString("type"),
-                        item.getLong("date")
+                        item.getLong("date"),
+                        item.optString("name", when (item.optString("type")) {
+                            "expense" -> "Расход"
+                            "income" -> "Доход"
+                            "saving" -> "Пополнение накоплений"
+                            else -> "Операция"
+                        })
                     )
                 )
             }
@@ -297,6 +331,7 @@ ReminderScheduler.schedule(this)
             item.put("amount", operation.amount)
             item.put("type", operation.type)
             item.put("date", operation.date)
+            item.put("name", operation.name)
 
             array.put(item)
         }
@@ -306,17 +341,23 @@ ReminderScheduler.schedule(this)
             .apply()
     }
 
-    private fun addOperation(amount: Double, type: String) {
+    private fun addOperation(amount: Double, type: String, name: String) {
         operations.add(
             0,
-            Operation(
-                amount,
-                type,
-                System.currentTimeMillis()
-            )
+            Operation(amount, type, System.currentTimeMillis(), name)
         )
-
         saveOperations()
+    }
+
+    private fun getMonthIncome(): Double {
+        val calendar = Calendar.getInstance()
+        calendar.set(Calendar.DAY_OF_MONTH, 1)
+        calendar.set(Calendar.HOUR_OF_DAY, 0)
+        calendar.set(Calendar.MINUTE, 0)
+        calendar.set(Calendar.SECOND, 0)
+        calendar.set(Calendar.MILLISECOND, 0)
+        val start = calendar.timeInMillis
+        return operations.filter { it.type == "income" && it.date >= start }.sumOf { it.amount }
     }
 
     // Подсчёт расходов
@@ -337,7 +378,7 @@ ReminderScheduler.schedule(this)
                 it.type == "expense" && it.date >= start
             }
             .sumOf { it.amount }
-    }
+                }
 
     private fun getWeekExpenses(): Double {
         val calendar = Calendar.getInstance()
@@ -369,6 +410,10 @@ ReminderScheduler.schedule(this)
                 if (goal > 0) money(goal) else "не задана"
             }"
 
+        incomeCardText.text = "За месяц: ${money(getMonthIncome())}"
+        val balance = getMonthIncome() - getMonthExpenses()
+        balanceCardText.text = money(balance)
+        balanceCardText.setTextColor(if (balance < 0) red else green)
         updateHistory()
     }
 
@@ -400,6 +445,7 @@ ReminderScheduler.schedule(this)
     val sign = if (operation.type == "expense") "−" else "+"
 
     addHistoryRow(
+        operation.name,
         "$sign ${money(operation.amount)}",
         color,
         formatDate(operation.date)
@@ -416,11 +462,12 @@ ReminderScheduler.schedule(this)
                 else -> gray
             }
 
-            addHistoryRow(line, color, "Старая операция")
+            addHistoryRow("Старая операция", line, color, "Старая операция")
         }
     }
 
     private fun addHistoryRow(
+    name: String,
     text: String,
     color: Int,
     date: String
@@ -462,15 +509,7 @@ ReminderScheduler.schedule(this)
     }
 
     details.addView(
-        label(
-            when {
-                color == red -> "Расход"
-                color == green -> "Пополнение"
-                else -> "Операция"
-            },
-            14f,
-            dark
-        ).apply {
+        label(name, 14f, dark).apply {
             typeface = Typeface.DEFAULT_BOLD
         }
     )
@@ -499,148 +538,152 @@ ReminderScheduler.schedule(this)
     )
 }
 
-    private fun showHistory() {
+    private fun showHistory(typeFilter: String? = null) {
         val dialog = createDialog()
-
         val content = dialogContent()
-
-        content.addView(
-            label("Все операции", 22f, dark).apply {
-                typeface = Typeface.DEFAULT_BOLD
-            }
-        )
-
+        content.addView(label("Все операции", 22f, dark).apply {
+            typeface = Typeface.DEFAULT_BOLD
+        })
         content.addView(space(15))
 
-        val list = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-        }
+        val list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        val filtered = operations.withIndex().filter { typeFilter == null || it.value.type == typeFilter }
 
-        if (operations.isEmpty() &&
-            (prefs.getString("history", "") ?: "").isBlank()
-        ) {
-            list.addView(
-                label("Пока операций нет", 14f, gray)
-            )
+        if (filtered.isEmpty()) {
+            list.addView(label("Пока операций нет", 14f, gray))
         } else {
-            for (operation in operations) {
+            filtered.forEach { indexed ->
+                val index = indexed.index
+                val operation = indexed.value
+                val color = when (operation.type) {
+                    "expense" -> red
+                    "saving" -> Color.rgb(45, 115, 210)
+                    else -> green
+                }
+                val sign = if (operation.type == "expense") "−" else "+"
                 val row = LinearLayout(this).apply {
                     orientation = LinearLayout.VERTICAL
-                    setPadding(0, dp(8), 0, dp(8))
+                    setPadding(0, dp(9), 0, dp(9))
                 }
-
-                val sign = if (operation.type == "expense") "−" else "+"
-
-                val color = if (operation.type == "expense") red else green
-
-                row.addView(
-                    label(
-                        "$sign ${money(operation.amount)}",
-                        17f,
-                        color
-                    ).apply {
-                        typeface = Typeface.DEFAULT_BOLD
-                    }
-                )
-
-                row.addView(
-                    label(formatDate(operation.date), 11f, gray)
-                )
-
+                row.addView(label(operation.name, 15f, dark).apply {
+                    typeface = Typeface.DEFAULT_BOLD
+                })
+                row.addView(label("$sign ${money(operation.amount)}", 16f, color).apply {
+                    typeface = Typeface.DEFAULT_BOLD
+                })
+                row.addView(label(formatDate(operation.date), 11f, gray))
+                val actions = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+                actions.addView(dialogButton("Изменить", Color.rgb(235, 242, 237)) {
+                    dialog.dismiss()
+                    showOperationEditor(index)
+                }.apply { setTextColor(dark) }, LinearLayout.LayoutParams(0, -2, 1f))
+                actions.addView(space(6))
+                actions.addView(dialogButton("Удалить", red) {
+                    deleteOperation(index)
+                    dialog.dismiss()
+                    showHistory(typeFilter)
+                }, LinearLayout.LayoutParams(0, -2, 1f))
+                row.addView(actions)
                 list.addView(row)
+                val divider = View(this).apply { setBackgroundColor(Color.rgb(235, 239, 236)) }
+                list.addView(divider, LinearLayout.LayoutParams(-1, dp(1)))
             }
-
-            val oldHistory = prefs.getString("history", "") ?: ""
-
-            oldHistory.lines()
-                .filter { it.isNotBlank() }
-                .forEach { line ->
-                    val color = when {
-                        line.trim().startsWith("−") -> red
-                        line.trim().startsWith("-") -> red
-                        line.trim().startsWith("+") -> green
-                        else -> gray
-                    }
-
-                    list.addView(
-                        label(line, 14f, color).apply {
-                            setPadding(0, dp(7), 0, dp(7))
-                        }
-                    )
-                }
         }
 
         val scroll = ScrollView(this)
         scroll.addView(list)
-
-        content.addView(
-            scroll,
-            LinearLayout.LayoutParams(
-                -1,
-                dp(300)
-            )
-        )
-
+        content.addView(scroll, LinearLayout.LayoutParams(-1, dp(330)))
         content.addView(space(15))
-
-        content.addView(
-            dialogButton("Закрыть") {
-                dialog.dismiss()
-            }
-        )
-
+        content.addView(dialogButton("Закрыть") { dialog.dismiss() })
         dialog.setContentView(content)
         showDialogWindow(dialog)
     }
 
-    
+    private fun showOperationEditor(index: Int) {
+        if (index !in operations.indices) return
+        val operation = operations[index]
+        val dialog = createDialog()
+        val content = dialogContent()
+        content.addView(label("Редактировать операцию", 21f, dark).apply {
+            typeface = Typeface.DEFAULT_BOLD
+        })
+        content.addView(space(12))
+        content.addView(label("Название", 13f, gray))
+        val nameInput = EditText(this).apply {
+            setSingleLine(true)
+            setText(operation.name)
+            setTextColor(dark)
+            background = rounded(Color.rgb(240, 245, 241), 12)
+            setPadding(dp(12), dp(10), dp(12), dp(10))
+        }
+        content.addView(nameInput, LinearLayout.LayoutParams(-1, dp(50)))
+        content.addView(space(10))
+        content.addView(label("Сумма", 13f, gray))
+        val amountInput = EditText(this).apply {
+            inputType = 8194
+            setSingleLine(true)
+            setText(operation.amount.toString())
+            setTextColor(dark)
+            background = rounded(Color.rgb(240, 245, 241), 12)
+            setPadding(dp(12), dp(10), dp(12), dp(10))
+        }
+        content.addView(amountInput, LinearLayout.LayoutParams(-1, dp(50)))
+        content.addView(space(15))
+        content.addView(dialogButton("Сохранить") {
+            val name = nameInput.text.toString().trim()
+            val amount = amountInput.text.toString().replace(",", ".").toDoubleOrNull()
+            if (name.isBlank() || amount == null || amount <= 0) {
+                Toast.makeText(this, "Проверь название и сумму", Toast.LENGTH_SHORT).show()
+            } else {
+                operation.name = name
+                operation.amount = amount
+                // Дата намеренно не меняется при редактировании.
+                saveOperations()
+                recalculateSavings()
+                updateScreen()
+                dialog.dismiss()
+                Toast.makeText(this, "Операция изменена", Toast.LENGTH_SHORT).show()
+            }
+        })
+        content.addView(space(8))
+        content.addView(dialogButton("Отмена", Color.rgb(235, 242, 237)) {
+            dialog.dismiss()
+        }.apply { setTextColor(dark) })
+        dialog.setContentView(content)
+        showDialogWindow(dialog)
+    }
+
+    private fun deleteOperation(index: Int) {
+        if (index !in operations.indices) return
+        operations.removeAt(index)
+        saveOperations()
+        recalculateSavings()
+        updateScreen()
+        Toast.makeText(this, "Операция удалена", Toast.LENGTH_SHORT).show()
+    }
+
+    private fun recalculateSavings() {
+        savings = operations.filter { it.type == "saving" }.sumOf { it.amount }
+        prefs.edit().putFloat("savings", savings.toFloat()).apply()
+    }
+
     // Добавление обычного дохода
 
     private fun showIncomeDialog() {
-        showAmountDialog(
-            "Новый доход",
-            "Сколько получил?",
-            "Например, 15000",
-            "Сохранить"
-        ) { amount ->
-            addOperation(amount, "income")
+        showNamedAmountDialog("Новый доход", "Сколько получил?", "Например, 15000", "Доход") { name, amount ->
+            addOperation(amount, "income", name)
             updateScreen()
-
-            Toast.makeText(
-                this,
-                "Доход сохранён!",
-                Toast.LENGTH_SHORT
-            ).show()
+            Toast.makeText(this, "Доход сохранён!", Toast.LENGTH_SHORT).show()
         }
     }
 
-    // Добавление расхода
-
-
-    
     private fun showExpenseDialog() {
-        showAmountDialog(
-            "Новый расход",
-            "Сколько потратил?",
-            "Например, 200",
-            "Добавить"
-        ) { amount ->
-
+        showNamedAmountDialog("Новый расход", "Сколько потратил?", "Например, 200", "Расход") { name, amount ->
             total += amount
-
-            prefs.edit()
-                .putFloat("total", total.toFloat())
-                .apply()
-
-            addOperation(amount, "expense")
-
+            prefs.edit().putFloat("total", total.toFloat()).apply()
+            addOperation(amount, "expense", name)
             updateScreen()
-
-            Toast.makeText(
-                this,
-                "Расход сохранён",
-                Toast.LENGTH_SHORT
-            ).show()
+            Toast.makeText(this, "Расход сохранён", Toast.LENGTH_SHORT).show()
         }
     }
 
@@ -714,6 +757,15 @@ ReminderScheduler.schedule(this)
             dialogButton("Добавить деньги") {
                 dialog.dismiss()
                 showSavingsAmountDialog()
+            } 
+                    )
+
+        content.addView(space(8))
+
+        content.addView(
+            dialogButton("История пополнений") {
+                dialog.dismiss()
+                showHistory("saving")
             }
         )
 
@@ -745,28 +797,12 @@ ReminderScheduler.schedule(this)
     // Пополнение накоплений
 
     private fun showSavingsAmountDialog() {
-        showAmountDialog(
-            "Новое накопление",
-            "Сколько добавить?",
-            "Например, 1000",
-            "Сохранить"
-        ) { amount ->
-
+        showNamedAmountDialog("Новое накопление", "Сколько добавить?", "Например, 1000", "Пополнение накоплений") { name, amount ->
             savings += amount
-
-            prefs.edit()
-                .putFloat("savings", savings.toFloat())
-                .apply()
-
-            addOperation(amount, "saving")
-
+            prefs.edit().putFloat("savings", savings.toFloat()).apply()
+            addOperation(amount, "saving", name)
             updateScreen()
-
-            Toast.makeText(
-                this,
-                "Накопление сохранено!",
-                Toast.LENGTH_SHORT
-            ).show()
+            Toast.makeText(this, "Накопление сохранено!", Toast.LENGTH_SHORT).show()
         }
     }
 
@@ -795,6 +831,55 @@ ReminderScheduler.schedule(this)
                 Toast.LENGTH_SHORT
             ).show()
         }
+    }
+
+    private fun showNamedAmountDialog(
+        title: String,
+        message: String,
+        hint: String,
+        defaultName: String,
+        onSave: (String, Double) -> Unit
+    ) {
+        val dialog = createDialog()
+        val content = dialogContent()
+        content.addView(label(title, 22f, dark).apply { typeface = Typeface.DEFAULT_BOLD })
+        content.addView(space(8))
+        content.addView(label(message, 14f, gray))
+        content.addView(space(12))
+        val nameInput = EditText(this).apply {
+            this.hint = "Название операции"
+            setText(defaultName)
+            setSingleLine(true)
+            setTextColor(dark)
+            setPadding(dp(14), dp(12), dp(14), dp(12))
+            background = rounded(Color.rgb(240, 245, 241), 12)
+        }
+        content.addView(nameInput, LinearLayout.LayoutParams(-1, dp(50)))
+        content.addView(space(8))
+        val amountInput = EditText(this).apply {
+            this.hint = hint
+            inputType = 8194
+            setSingleLine(true)
+            setTextColor(dark)
+            setPadding(dp(14), dp(12), dp(14), dp(12))
+            background = rounded(Color.rgb(240, 245, 241), 12)
+        }
+        content.addView(amountInput, LinearLayout.LayoutParams(-1, dp(50)))
+        content.addView(space(15))
+        content.addView(dialogButton("Сохранить") {
+            val name = nameInput.text.toString().trim()
+            val amount = amountInput.text.toString().replace(",", ".").toDoubleOrNull()
+            if (name.isBlank() || amount == null || amount <= 0) {
+                Toast.makeText(this, "Введи название и корректную сумму", Toast.LENGTH_SHORT).show()
+            } else {
+                dialog.dismiss()
+                onSave(name, amount)
+            }
+        })
+        content.addView(space(8))
+        content.addView(dialogButton("Отмена", Color.rgb(235, 242, 237)) { dialog.dismiss() }.apply { setTextColor(dark) })
+        dialog.setContentView(content)
+        showDialogWindow(dialog)
     }
 
     // Универсальное красивое окно ввода суммы
