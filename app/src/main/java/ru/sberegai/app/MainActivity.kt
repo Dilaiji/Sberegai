@@ -38,6 +38,7 @@ class MainActivity : Activity() {
     private lateinit var bottomNavigation: LinearLayout
     private lateinit var screenContainer: FrameLayout
     private lateinit var homeScreen: ScrollView
+    private var selectedTab = 0
 
     private var isDarkTheme = false
 
@@ -352,6 +353,11 @@ ReminderScheduler.schedule(this)
         setContentView(root)
 
         updateScreen()
+
+        if (prefs.getBoolean("restore_settings_after_recreate", false)) {
+            prefs.edit().remove("restore_settings_after_recreate").apply()
+            showSettingsScreen()
+        }
     }
 
     // Загрузка новых операций
@@ -608,6 +614,7 @@ ReminderScheduler.schedule(this)
 }
 
     private fun showHistory(typeFilter: String? = null) {
+        selectNavigationTab(3)
         val dialog = createDialog()
         val content = dialogContent()
         content.addView(label("Все операции", 22f, dark).apply {
@@ -669,6 +676,7 @@ ReminderScheduler.schedule(this)
     }
 
     private fun showHomeScreen() {
+        selectNavigationTab(0)
         screenContainer.removeAllViews()
         screenContainer.addView(
             homeScreen,
@@ -677,6 +685,7 @@ ReminderScheduler.schedule(this)
     }
 
     private fun showSettingsScreen() {
+        selectNavigationTab(4)
         screenContainer.removeAllViews()
 
         val settings = LinearLayout(this).apply {
@@ -693,22 +702,99 @@ ReminderScheduler.schedule(this)
         }
         settings.addView(title)
 
-        val themeSwitch = Switch(this).apply {
-            text = "Тёмная тема"
-            textSize = 16f
-            setTextColor(dark)
-            isChecked = isDarkTheme
-            setOnCheckedChangeListener { _, checked ->
-                prefs.edit().putBoolean("dark_theme", checked).apply()
-                recreate()
-            }
-        }
+        settings.addView(space(24))
 
-        settings.addView(themeSwitch)
+        val themeTitle = label("Оформление приложения", 16f, dark)
+        settings.addView(themeTitle)
+        settings.addView(space(10))
+
+        settings.addView(createSettingsSelector(
+            listOf("☀ Светлая", "☾ Тёмная"),
+            if (isDarkTheme) 1 else 0
+        ) { selected ->
+            prefs.edit()
+                .putBoolean("dark_theme", selected == 1)
+                .putBoolean("restore_settings_after_recreate", true)
+                .apply()
+            recreate()
+        })
+
+        settings.addView(space(28))
+
+        val reminderTitle = label("Уведомления", 16f, dark)
+        settings.addView(reminderTitle)
+        settings.addView(space(10))
+
+        val reminderEnabled = prefs.getBoolean("reminder_enabled", false)
+
+        settings.addView(createSettingsSelector(
+            listOf("Включены", "Выключены"),
+            if (reminderEnabled) 0 else 1
+        ) { selected ->
+            val enabled = selected == 0
+            prefs.edit().putBoolean("reminder_enabled", enabled).apply()
+
+            if (enabled) {
+                ReminderScheduler.schedule(this)
+            } else {
+                ReminderScheduler.cancel(this)
+            }
+
+            showSettingsScreen()
+        })
+
         screenContainer.addView(
             settings,
             FrameLayout.LayoutParams(-1, -1)
         )
+    }
+
+    private fun createSettingsSelector(
+        options: List<String>,
+        selectedIndex: Int,
+        onSelect: (Int) -> Unit
+    ): LinearLayout {
+        val selector = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+            setPadding(dp(4), dp(4), dp(4), dp(4))
+            background = rounded(cardColor, 30)
+        }
+
+        options.forEachIndexed { index, option ->
+            val item = TextView(this).apply {
+                text = option
+                textSize = 14f
+                gravity = Gravity.CENTER
+                setPadding(dp(8), dp(13), dp(8), dp(13))
+                setTextColor(if (index == selectedIndex) Color.WHITE else dark)
+                background = if (index == selectedIndex) {
+                    rounded(green, 30)
+                } else {
+                    rounded(cardColor, 30)
+                }
+                setOnClickListener {
+                    if (index != selectedIndex) onSelect(index)
+                }
+            }
+
+            selector.addView(
+                item,
+                LinearLayout.LayoutParams(0, -2, 1f)
+            )
+        }
+
+        return selector
+    }
+
+    private fun selectNavigationTab(index: Int) {
+        selectedTab = index
+        if (::bottomNavigation.isInitialized) {
+            for (i in 0 until bottomNavigation.childCount) {
+                val item = bottomNavigation.getChildAt(i) as? TextView
+                item?.setTextColor(if (i == selectedTab) green else gray)
+            }
+        }
     }
 
     private fun createBottomNavigation(): LinearLayout {
@@ -731,13 +817,19 @@ ReminderScheduler.schedule(this)
                 text = title
                 textSize = 11f
                 gravity = Gravity.CENTER
-                setTextColor(if (index == 0) green else gray)
+                setTextColor(if (index == selectedTab) green else gray)
                 setPadding(dp(2), dp(6), dp(2), dp(6))
                 setOnClickListener {
                     when (index) {
                         0 -> showHomeScreen()
-                        1 -> Toast.makeText(this@MainActivity, "QR-код появится позже", Toast.LENGTH_SHORT).show()
-                        2 -> Toast.makeText(this@MainActivity, "Раздел «Бонус карты» появится позже", Toast.LENGTH_SHORT).show()
+                        1 -> {
+                            selectNavigationTab(1)
+                            Toast.makeText(this@MainActivity, "QR-код появится позже", Toast.LENGTH_SHORT).show()
+                        }
+                        2 -> {
+                            selectNavigationTab(2)
+                            Toast.makeText(this@MainActivity, "Раздел «Бонус карты» появится позже", Toast.LENGTH_SHORT).show()
+                        }
                         3 -> showHistory()
                         4 -> showSettingsScreen()
                     }
