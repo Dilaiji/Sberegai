@@ -1,0 +1,11 @@
+.gradle/
+build/
+**/build/
+local.properties
+*.apk
+*.aab
+*.jks
+*.keystore
+MainActivity-before-*.kt
+MainActivity-damaged-backup.kt
+MainActivity-old.kt

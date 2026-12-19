@@ -34,12 +34,35 @@ class MainActivity : Activity() {
     private lateinit var incomeCardText: TextView
     private lateinit var balanceCardText: TextView
     private lateinit var historyContainer: LinearLayout
+    private lateinit var bottomNavigation: LinearLayout
+    private lateinit var screenContainer: FrameLayout
+    private lateinit var homeScreen: ScrollView
+
+    private var isDarkTheme = false
 
     private val green = Color.rgb(32, 160, 105)
-    private val dark = Color.rgb(35, 45, 40)
-    private val gray = Color.rgb(125, 135, 130)
+    private val darkGreen = Color.rgb(35, 45, 40)
     private val red = Color.rgb(210, 65, 65)
-    private val bgColor = Color.rgb(246, 249, 247)
+
+    private var dark = Color.rgb(35, 45, 40)
+    private var gray = Color.rgb(125, 135, 130)
+    private var bgColor = Color.rgb(246, 249, 247)
+    private var cardColor = Color.WHITE
+
+    private fun applyThemeColors() {
+        isDarkTheme = prefs.getBoolean("dark_theme", false)
+        if (isDarkTheme) {
+            bgColor = Color.rgb(18, 38, 31)
+            cardColor = Color.rgb(35, 57, 47)
+            dark = Color.rgb(245, 248, 246)
+            gray = Color.rgb(175, 193, 182)
+        } else {
+            bgColor = Color.rgb(246, 249, 247)
+            cardColor = Color.WHITE
+            dark = darkGreen
+            gray = Color.rgb(125, 135, 130)
+        }
+    }
 
     private data class Operation(
         var amount: Double,
@@ -60,6 +83,7 @@ class MainActivity : Activity() {
 }
 
 ReminderScheduler.schedule(this)
+        applyThemeColors()
         total = prefs.getFloat("total", 0f).toDouble()
         savings = prefs.getFloat("savings", 0f).toDouble()
         goal = prefs.getFloat("goal", 0f).toDouble()
@@ -69,8 +93,9 @@ ReminderScheduler.schedule(this)
         window.statusBarColor = bgColor
         window.navigationBarColor = bgColor
         window.decorView.systemUiVisibility =
-            View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR or
-            View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
+            if (isDarkTheme) 0 else
+                View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR or
+                View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
 
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -84,6 +109,11 @@ ReminderScheduler.schedule(this)
             orientation = LinearLayout.VERTICAL
         }
 
+        val headerRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+
         val header = TextView(this).apply {
             text = "Сберегай"
             textSize = 28f
@@ -91,7 +121,21 @@ ReminderScheduler.schedule(this)
             typeface = Typeface.DEFAULT_BOLD
         }
 
-        content.addView(header)
+        headerRow.addView(header, LinearLayout.LayoutParams(0, -2, 1f))
+
+        val menuButton = TextView(this).apply {
+            text = "☰"
+            textSize = 28f
+            setTextColor(dark)
+            gravity = Gravity.CENTER
+            setPadding(dp(12), dp(4), dp(4), dp(4))
+            setOnClickListener {
+                Toast.makeText(this@MainActivity, "Дополнительные функции появятся здесь", Toast.LENGTH_SHORT).show()
+            }
+        }
+
+        headerRow.addView(menuButton)
+        content.addView(headerRow)
 
         val subtitle = label(
             "ТВОИ ДЕНЬГИ ПОД КОНТРОЛЕМ",
@@ -273,13 +317,29 @@ ReminderScheduler.schedule(this)
         content.addView(historyContainer)
 
         scroll.addView(content)
+        homeScreen = scroll
+
+        screenContainer = FrameLayout(this)
+        screenContainer.addView(
+            homeScreen,
+            FrameLayout.LayoutParams(-1, -1)
+        )
 
         root.addView(
-            scroll,
+            screenContainer,
             LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 0,
                 1f
+            )
+        )
+
+        bottomNavigation = createBottomNavigation()
+        root.addView(
+            bottomNavigation,
+            LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                dp(64)
             )
         )
 
@@ -405,15 +465,18 @@ ReminderScheduler.schedule(this)
         monthText.text = money(getMonthExpenses())
         weekText.text = money(getWeekExpenses())
 
+        incomeCardText.text = "За месяц: ${money(getMonthIncome())}"
+        expenseCardText.text = "За месяц: ${money(getMonthExpenses())}"
+
         savingsCardText.text =
             "Накоплено: ${money(savings)}\nЦель: ${
                 if (goal > 0) money(goal) else "не задана"
             }"
 
-        incomeCardText.text = "За месяц: ${money(getMonthIncome())}"
         val balance = getMonthIncome() - getMonthExpenses()
         balanceCardText.text = money(balance)
         balanceCardText.setTextColor(if (balance < 0) red else green)
+
         updateHistory()
     }
 
@@ -476,7 +539,7 @@ ReminderScheduler.schedule(this)
         orientation = LinearLayout.HORIZONTAL
         gravity = Gravity.CENTER_VERTICAL
         setPadding(dp(14), dp(13), dp(14), dp(13))
-        setBackgroundDrawable(rounded(Color.WHITE, 18))
+        setBackgroundDrawable(rounded(cardColor, 18))
     }
 
     val icon = TextView(this).apply {
@@ -597,6 +660,90 @@ ReminderScheduler.schedule(this)
         content.addView(dialogButton("Закрыть") { dialog.dismiss() })
         dialog.setContentView(content)
         showDialogWindow(dialog)
+    }
+
+    private fun showHomeScreen() {
+        screenContainer.removeAllViews()
+        screenContainer.addView(
+            homeScreen,
+            FrameLayout.LayoutParams(-1, -1)
+        )
+    }
+
+    private fun showSettingsScreen() {
+        screenContainer.removeAllViews()
+
+        val settings = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(20), dp(24), dp(20), dp(20))
+            setBackgroundColor(bgColor)
+        }
+
+        val title = TextView(this).apply {
+            text = "Настройки"
+            textSize = 25f
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(dark)
+        }
+        settings.addView(title)
+
+        val themeSwitch = Switch(this).apply {
+            text = "Тёмная тема"
+            textSize = 16f
+            setTextColor(dark)
+            isChecked = isDarkTheme
+            setOnCheckedChangeListener { _, checked ->
+                prefs.edit().putBoolean("dark_theme", checked).apply()
+                recreate()
+            }
+        }
+
+        settings.addView(themeSwitch)
+        screenContainer.addView(
+            settings,
+            FrameLayout.LayoutParams(-1, -1)
+        )
+    }
+
+    private fun createBottomNavigation(): LinearLayout {
+        val navigation = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+            setBackgroundColor(cardColor)
+        }
+
+        val items = listOf(
+            "⌂\nГлавная",
+            "▦\nQR-код",
+            "▣\nБонус карты",
+            "☷\nИстория",
+            "⚙\nНастройки"
+        )
+
+        items.forEachIndexed { index, title ->
+            val item = TextView(this).apply {
+                text = title
+                textSize = 11f
+                gravity = Gravity.CENTER
+                setTextColor(if (index == 0) green else gray)
+                setPadding(dp(2), dp(6), dp(2), dp(6))
+                setOnClickListener {
+                    when (index) {
+                        0 -> showHomeScreen()
+                        1 -> Toast.makeText(this@MainActivity, "QR-код появится позже", Toast.LENGTH_SHORT).show()
+                        2 -> Toast.makeText(this@MainActivity, "Раздел «Бонус карты» появится позже", Toast.LENGTH_SHORT).show()
+                        3 -> showHistory()
+                        4 -> showSettingsScreen()
+                    }
+                }
+            }
+            navigation.addView(
+                item,
+                LinearLayout.LayoutParams(0, -1, 1f)
+            )
+        }
+
+        return navigation
     }
 
     private fun showOperationEditor(index: Int) {
@@ -1034,7 +1181,7 @@ ReminderScheduler.schedule(this)
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER_VERTICAL
             setPadding(dp(14), dp(14), dp(14), dp(14))
-            setBackgroundDrawable(rounded(Color.WHITE, 18))
+            setBackgroundDrawable(rounded(cardColor, 18))
             isClickable = true
             isFocusable = true
 
