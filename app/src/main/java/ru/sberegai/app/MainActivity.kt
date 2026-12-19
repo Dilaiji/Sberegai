@@ -103,7 +103,7 @@ ReminderScheduler.schedule(this)
 
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(0, dp(if (compactHome) 12 else 20), 0, dp(if (compactHome) 10 else 16))
+            setPadding(dp(10), dp(if (compactHome) 12 else 20), dp(10), dp(if (compactHome) 10 else 16))
             setBackgroundColor(bgColor)
         }
 
@@ -613,7 +613,7 @@ ReminderScheduler.schedule(this)
 
         val page = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(0, dp(24), 0, dp(20))
+            setPadding(dp(10), dp(24), 0, dp(20))
             setBackgroundColor(bgColor)
         }
 
@@ -624,28 +624,32 @@ ReminderScheduler.schedule(this)
             else -> "История"
         }
 
-        val header = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-        }
+        val header = FrameLayout(this)
 
         val back = label("←", 28f, dark).apply {
             gravity = Gravity.CENTER
-            setBackgroundDrawable(rounded(cardColor, 14))
             isClickable = true
             isFocusable = true
             setOnClickListener { showHomeScreen() }
         }
 
-        header.addView(back, LinearLayout.LayoutParams(dp(44), dp(44)))
-        header.addView(space(12))
-        header.addView(label(titleText, 25f, dark).apply {
+        header.addView(
+            back,
+            FrameLayout.LayoutParams(dp(44), dp(44), Gravity.START or Gravity.CENTER_VERTICAL)
+        )
+
+        val centeredTitle = label(titleText, 25f, dark).apply {
             typeface = Typeface.DEFAULT_BOLD
-        })
+            gravity = Gravity.CENTER
+        }
 
-        page.addView(header)
+        header.addView(
+            centeredTitle,
+            FrameLayout.LayoutParams(-2, -2, Gravity.CENTER)
+        )
+
+        page.addView(header, LinearLayout.LayoutParams(-1, dp(44)))
         page.addView(space(12))
-
 
         val list = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -653,7 +657,6 @@ ReminderScheduler.schedule(this)
 
         val filtered = operations.withIndex()
             .filter { typeFilter == null || it.value.type == typeFilter }
-            .reversed()
 
         if (filtered.isEmpty()) {
             list.addView(label("Пока операций нет", 14f, gray))
@@ -671,65 +674,83 @@ ReminderScheduler.schedule(this)
                 val sign = if (operation.type == "expense") "−" else "+"
 
                 val row = LinearLayout(this).apply {
-                    orientation = LinearLayout.VERTICAL
-                    setPadding(0, dp(12), 0, dp(12))
+                    orientation = LinearLayout.HORIZONTAL
+                    gravity = Gravity.CENTER_VERTICAL
+                    setPadding(dp(10), dp(8), dp(8), dp(8))
+                    background = rounded(cardColor, 16)
                 }
 
-                row.addView(label(operation.name, 15f, dark).apply {
+                val info = LinearLayout(this).apply {
+                    orientation = LinearLayout.VERTICAL
+                    gravity = Gravity.CENTER_VERTICAL
+                }
+
+                info.addView(label(operation.name, 14f, dark).apply {
                     typeface = Typeface.DEFAULT_BOLD
+                    maxLines = 1
+                    ellipsize = android.text.TextUtils.TruncateAt.END
                 })
 
-                row.addView(label("$sign ${money(operation.amount)}", 16f, color).apply {
-                    typeface = Typeface.DEFAULT_BOLD
-                })
+                info.addView(label(formatDate(operation.date), 10f, gray))
 
-                row.addView(label(formatDate(operation.date), 11f, gray))
-                row.addView(space(8))
+                row.addView(info, LinearLayout.LayoutParams(0, -2, 1f))
+
+                val rightSide = LinearLayout(this).apply {
+                    orientation = LinearLayout.HORIZONTAL
+                    gravity = Gravity.CENTER_VERTICAL
+                }
+
+                rightSide.addView(
+                    label("$sign ${money(operation.amount)}", 14f, color).apply {
+                        typeface = Typeface.DEFAULT_BOLD
+                        maxLines = 1
+                    }
+                )
 
                 val actions = LinearLayout(this).apply {
                     orientation = LinearLayout.HORIZONTAL
                     gravity = Gravity.CENTER_VERTICAL
                 }
 
-                actions.addView(dialogButton(
-                    "✏",
-                    if (isDarkTheme) Color.rgb(54, 78, 66)
-                    else Color.rgb(235, 242, 237)
-                ) {
-                    showOperationEditor(index)
-                }.apply {
-                    setTextColor(dark)
-                    textSize = 20f
-                    minWidth = 0
-                    setPadding(0, 0, 0, 0)
-                    contentDescription = "Изменить операцию"
-                }, LinearLayout.LayoutParams(dp(40), dp(40)))
+                actions.addView(
+                    label("✏", 19f, dark).apply {
+                        gravity = Gravity.CENTER
+                        isClickable = true
+                        isFocusable = true
+                        contentDescription = "Изменить операцию"
+                        setOnClickListener { showOperationEditor(index) }
+                    },
+                    LinearLayout.LayoutParams(dp(34), dp(38))
+                )
 
-                actions.addView(space(8))
+                actions.addView(
+                    label("🗑", 18f, red).apply {
+                        gravity = Gravity.CENTER
+                        isClickable = true
+                        isFocusable = true
+                        contentDescription = "Удалить операцию"
+                        setOnClickListener {
+                            deleteOperation(index)
+                            showHistory(typeFilter)
+                        }
+                    },
+                    LinearLayout.LayoutParams(dp(34), dp(38))
+                )
 
-                actions.addView(dialogButton("🗑", red) {
-                    deleteOperation(index)
-                    showHistory(typeFilter)
-                }.apply {
-                    textSize = 20f
-                    minWidth = 0
-                    setPadding(0, 0, 0, 0)
-                    contentDescription = "Удалить операцию"
-                }, LinearLayout.LayoutParams(dp(40), dp(40)))
+                rightSide.addView(
+                    actions,
+                    LinearLayout.LayoutParams(-2, -2).apply {
+                        marginStart = dp(6)
+                    }
+                )
 
-                row.addView(actions)
-                list.addView(row)
-
-                val divider = View(this).apply {
-                    setBackgroundColor(
-                        if (isDarkTheme) Color.rgb(65, 82, 72)
-                        else Color.rgb(235, 239, 236)
-                    )
-                }
+                row.addView(rightSide, LinearLayout.LayoutParams(-2, -2))
 
                 list.addView(
-                    divider,
-                    LinearLayout.LayoutParams(-1, dp(1))
+                    row,
+                    LinearLayout.LayoutParams(-1, -2).apply {
+                        bottomMargin = dp(8)
+                    }
                 )
             }
         }
