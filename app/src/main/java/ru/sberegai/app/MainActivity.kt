@@ -312,16 +312,10 @@ ReminderScheduler.schedule(this)
         content.addView(addButton)
         content.addView(space(25))
 
-        content.addView(
-            label("ПОСЛЕДНИЕ ОПЕРАЦИИ", 13f, gray)
-        )
-
         historyContainer = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(0, dp(12), 0, dp(10))
         }
-
-        content.addView(historyContainer)
 
         scroll.addView(content)
         homeScreen = scroll
@@ -615,15 +609,40 @@ ReminderScheduler.schedule(this)
 
     private fun showHistory(typeFilter: String? = null) {
         selectNavigationTab(3)
-        val dialog = createDialog()
-        val content = dialogContent()
-        content.addView(label("Все операции", 22f, dark).apply {
+        screenContainer.removeAllViews()
+
+        val page = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(20), dp(24), dp(20), dp(20))
+            setBackgroundColor(bgColor)
+        }
+
+        val titleText = when (typeFilter) {
+            "income" -> "Доходы"
+            "expense" -> "Расходы"
+            "saving" -> "Накопления"
+            else -> "История"
+        }
+
+        page.addView(label(titleText, 25f, dark).apply {
             typeface = Typeface.DEFAULT_BOLD
         })
-        content.addView(space(15))
 
-        val list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        val filtered = operations.withIndex().filter { typeFilter == null || it.value.type == typeFilter }
+        page.addView(space(12))
+
+        page.addView(dialogButton("← Назад") {
+            showHomeScreen()
+        })
+
+        page.addView(space(12))
+
+        val list = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+        }
+
+        val filtered = operations.withIndex()
+            .filter { typeFilter == null || it.value.type == typeFilter }
+            .reversed()
 
         if (filtered.isEmpty()) {
             list.addView(label("Пока операций нет", 14f, gray))
@@ -631,48 +650,83 @@ ReminderScheduler.schedule(this)
             filtered.forEach { indexed ->
                 val index = indexed.index
                 val operation = indexed.value
+
                 val color = when (operation.type) {
                     "expense" -> red
                     "saving" -> Color.rgb(45, 115, 210)
                     else -> green
                 }
+
                 val sign = if (operation.type == "expense") "−" else "+"
+
                 val row = LinearLayout(this).apply {
                     orientation = LinearLayout.VERTICAL
-                    setPadding(0, dp(9), 0, dp(9))
+                    setPadding(0, dp(12), 0, dp(12))
                 }
+
                 row.addView(label(operation.name, 15f, dark).apply {
                     typeface = Typeface.DEFAULT_BOLD
                 })
+
                 row.addView(label("$sign ${money(operation.amount)}", 16f, color).apply {
                     typeface = Typeface.DEFAULT_BOLD
                 })
+
                 row.addView(label(formatDate(operation.date), 11f, gray))
-                val actions = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-                actions.addView(dialogButton("Изменить", Color.rgb(235, 242, 237)) {
-                    dialog.dismiss()
+                row.addView(space(8))
+
+                val actions = LinearLayout(this).apply {
+                    orientation = LinearLayout.HORIZONTAL
+                }
+
+                actions.addView(dialogButton(
+                    "Изменить",
+                    if (isDarkTheme) Color.rgb(54, 78, 66)
+                    else if (isDarkTheme) Color.rgb(54, 78, 66) else Color.rgb(235, 242, 237)
+                ) {
                     showOperationEditor(index)
-                }.apply { setTextColor(dark) }, LinearLayout.LayoutParams(0, -2, 1f))
+                }.apply {
+                    setTextColor(dark)
+                }, LinearLayout.LayoutParams(0, -2, 1f))
+
                 actions.addView(space(6))
+
                 actions.addView(dialogButton("Удалить", red) {
                     deleteOperation(index)
-                    dialog.dismiss()
                     showHistory(typeFilter)
                 }, LinearLayout.LayoutParams(0, -2, 1f))
+
                 row.addView(actions)
                 list.addView(row)
-                val divider = View(this).apply { setBackgroundColor(Color.rgb(235, 239, 236)) }
-                list.addView(divider, LinearLayout.LayoutParams(-1, dp(1)))
+
+                val divider = View(this).apply {
+                    setBackgroundColor(
+                        if (isDarkTheme) Color.rgb(65, 82, 72)
+                        else Color.rgb(235, 239, 236)
+                    )
+                }
+
+                list.addView(
+                    divider,
+                    LinearLayout.LayoutParams(-1, dp(1))
+                )
             }
         }
 
-        val scroll = ScrollView(this)
-        scroll.addView(list)
-        content.addView(scroll, LinearLayout.LayoutParams(-1, dp(330)))
-        content.addView(space(15))
-        content.addView(dialogButton("Закрыть") { dialog.dismiss() })
-        dialog.setContentView(content)
-        showDialogWindow(dialog)
+        val scroll = ScrollView(this).apply {
+            isFillViewport = true
+            addView(list)
+        }
+
+        page.addView(
+            scroll,
+            LinearLayout.LayoutParams(-1, 0, 1f)
+        )
+
+        screenContainer.addView(
+            page,
+            FrameLayout.LayoutParams(-1, -1)
+        )
     }
 
     private fun showHomeScreen() {
@@ -858,7 +912,7 @@ ReminderScheduler.schedule(this)
             setSingleLine(true)
             setText(operation.name)
             setTextColor(dark)
-            background = rounded(Color.rgb(240, 245, 241), 12)
+            background = rounded(if (isDarkTheme) Color.rgb(25, 46, 37) else Color.rgb(240, 245, 241), 12)
             setPadding(dp(12), dp(10), dp(12), dp(10))
         }
         content.addView(nameInput, LinearLayout.LayoutParams(-1, dp(50)))
@@ -869,7 +923,7 @@ ReminderScheduler.schedule(this)
             setSingleLine(true)
             setText(operation.amount.toString())
             setTextColor(dark)
-            background = rounded(Color.rgb(240, 245, 241), 12)
+            background = rounded(if (isDarkTheme) Color.rgb(25, 46, 37) else Color.rgb(240, 245, 241), 12)
             setPadding(dp(12), dp(10), dp(12), dp(10))
         }
         content.addView(amountInput, LinearLayout.LayoutParams(-1, dp(50)))
@@ -891,7 +945,7 @@ ReminderScheduler.schedule(this)
             }
         })
         content.addView(space(8))
-        content.addView(dialogButton("Отмена", Color.rgb(235, 242, 237)) {
+        content.addView(dialogButton("Отмена", if (isDarkTheme) Color.rgb(54, 78, 66) else Color.rgb(235, 242, 237)) {
             dialog.dismiss()
         }.apply { setTextColor(dark) })
         dialog.setContentView(content)
@@ -1017,7 +1071,7 @@ ReminderScheduler.schedule(this)
         content.addView(space(8))
 
         content.addView(
-            dialogButton("Изменить цель", Color.rgb(235, 242, 237)) {
+            dialogButton("Изменить цель", if (isDarkTheme) Color.rgb(54, 78, 66) else Color.rgb(235, 242, 237)) {
                 dialog.dismiss()
                 showGoalDialog()
             }.apply {
@@ -1028,7 +1082,7 @@ ReminderScheduler.schedule(this)
         content.addView(space(8))
 
         content.addView(
-            dialogButton("Закрыть", Color.rgb(235, 242, 237)) {
+            dialogButton("Закрыть", if (isDarkTheme) Color.rgb(54, 78, 66) else Color.rgb(235, 242, 237)) {
                 dialog.dismiss()
             }.apply {
                 setTextColor(dark)
@@ -1097,7 +1151,7 @@ ReminderScheduler.schedule(this)
             setSingleLine(true)
             setTextColor(dark)
             setPadding(dp(14), dp(12), dp(14), dp(12))
-            background = rounded(Color.rgb(240, 245, 241), 12)
+            background = rounded(if (isDarkTheme) Color.rgb(25, 46, 37) else Color.rgb(240, 245, 241), 12)
         }
         content.addView(nameInput, LinearLayout.LayoutParams(-1, dp(50)))
         content.addView(space(8))
@@ -1107,7 +1161,7 @@ ReminderScheduler.schedule(this)
             setSingleLine(true)
             setTextColor(dark)
             setPadding(dp(14), dp(12), dp(14), dp(12))
-            background = rounded(Color.rgb(240, 245, 241), 12)
+            background = rounded(if (isDarkTheme) Color.rgb(25, 46, 37) else Color.rgb(240, 245, 241), 12)
         }
         content.addView(amountInput, LinearLayout.LayoutParams(-1, dp(50)))
         content.addView(space(15))
@@ -1122,7 +1176,7 @@ ReminderScheduler.schedule(this)
             }
         })
         content.addView(space(8))
-        content.addView(dialogButton("Отмена", Color.rgb(235, 242, 237)) { dialog.dismiss() }.apply { setTextColor(dark) })
+        content.addView(dialogButton("Отмена", if (isDarkTheme) Color.rgb(54, 78, 66) else Color.rgb(235, 242, 237)) { dialog.dismiss() }.apply { setTextColor(dark) })
         dialog.setContentView(content)
         showDialogWindow(dialog)
     }
@@ -1161,7 +1215,7 @@ ReminderScheduler.schedule(this)
             setSingleLine(true)
             setTextColor(dark)
             setPadding(dp(14), dp(12), dp(14), dp(12))
-            background = rounded(Color.rgb(240, 245, 241), 12)
+            background = rounded(if (isDarkTheme) Color.rgb(25, 46, 37) else Color.rgb(240, 245, 241), 12)
 
             if (initialValue.isNotBlank()) {
                 setText(initialValue)
@@ -1197,7 +1251,7 @@ ReminderScheduler.schedule(this)
         content.addView(space(8))
 
         content.addView(
-            dialogButton("Отмена", Color.rgb(235, 242, 237)) {
+            dialogButton("Отмена", if (isDarkTheme) Color.rgb(54, 78, 66) else Color.rgb(235, 242, 237)) {
                 dialog.dismiss()
             }.apply {
                 setTextColor(dark)
@@ -1224,7 +1278,7 @@ ReminderScheduler.schedule(this)
             orientation = LinearLayout.VERTICAL
             setPadding(dp(22), dp(22), dp(22), dp(22))
             setBackgroundDrawable(
-                rounded(Color.WHITE, 22)
+                rounded(cardColor, 22)
             )
         }
     }
