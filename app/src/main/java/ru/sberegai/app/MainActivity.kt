@@ -32,6 +32,7 @@ class MainActivity : Activity() {
     private lateinit var weekText: TextView
     private lateinit var savingsCardText: TextView
     private lateinit var incomeCardText: TextView
+    private lateinit var expenseCardText: TextView
     private lateinit var balanceCardText: TextView
     private lateinit var historyContainer: LinearLayout
     private lateinit var bottomNavigation: LinearLayout
@@ -244,10 +245,15 @@ ReminderScheduler.schedule(this)
             }
         )
 
+        val expenseCard = makeCard("Расходы", "Записывай покупки") {
+            showHistory("expense")
+        }
+        expenseCardText = label("", 12f, red)
+        expenseCard.addView(space(7))
+        expenseCard.addView(expenseCardText)
+
         cards.addView(
-            makeCard("Расходы", "Записывай покупки") {
-                showHistory("expense")
-            },
+            expenseCard,
             LinearLayout.LayoutParams(0, dp(125), 1f).apply {
                 marginStart = dp(7)
             }
