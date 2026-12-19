@@ -37,7 +37,7 @@ class MainActivity : Activity() {
     private lateinit var historyContainer: LinearLayout
     private lateinit var bottomNavigation: LinearLayout
     private lateinit var screenContainer: FrameLayout
-    private lateinit var homeScreen: ScrollView
+    private lateinit var homeScreen: LinearLayout
     private var selectedTab = 0
 
     private var isDarkTheme = false
@@ -99,13 +99,14 @@ ReminderScheduler.schedule(this)
                 View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR or
                 View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
 
+        val compactHome = resources.configuration.screenHeightDp < 900
+
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(20), dp(20), dp(20), dp(16))
+            setPadding(0, dp(if (compactHome) 12 else 20), 0, dp(if (compactHome) 10 else 16))
             setBackgroundColor(bgColor)
         }
 
-        val scroll = ScrollView(this)
 
         val content = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -145,14 +146,14 @@ ReminderScheduler.schedule(this)
             gray
         )
 
-        subtitle.setPadding(0, dp(5), 0, dp(22))
+        subtitle.setPadding(0, dp(3), 0, dp(if (compactHome) 12 else 22))
         content.addView(subtitle)
 
         // Карточка расходов: месяц и неделя
 
         val mainCard = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(18), dp(18), dp(18), dp(18))
+            setPadding(dp(if (compactHome) 12 else 18), dp(if (compactHome) 12 else 18), dp(if (compactHome) 12 else 18), dp(if (compactHome) 12 else 18))
             setBackgroundDrawable(rounded(green, 22))
         }
 
@@ -160,7 +161,7 @@ ReminderScheduler.schedule(this)
             label("МОИ РАСХОДЫ", 12f, Color.WHITE)
         )
 
-        mainCard.addView(space(15))
+        mainCard.addView(space(if (compactHome) 8 else 15))
 
         val statistics = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -176,7 +177,7 @@ ReminderScheduler.schedule(this)
         )
 
         monthText = TextView(this).apply {
-            textSize = 29f
+            textSize = if (compactHome) 25f else 29f
             setTextColor(Color.WHITE)
             typeface = Typeface.DEFAULT_BOLD
             setPadding(0, dp(7), 0, 0)
@@ -190,7 +191,7 @@ ReminderScheduler.schedule(this)
 
         val weekColumn = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(12), 0, 0, 0)
+            setPadding(dp(if (compactHome) 8 else 12), 0, 0, 0)
         }
 
         weekColumn.addView(
@@ -198,7 +199,7 @@ ReminderScheduler.schedule(this)
         )
 
         weekText = TextView(this).apply {
-            textSize = 19f
+            textSize = if (compactHome) 16f else 19f
             setTextColor(Color.WHITE)
             typeface = Typeface.DEFAULT_BOLD
             setPadding(0, dp(7), 0, 0)
@@ -213,7 +214,7 @@ ReminderScheduler.schedule(this)
 
         statistics.addView(
             divider,
-            LinearLayout.LayoutParams(dp(1), dp(55))
+            LinearLayout.LayoutParams(dp(1), dp(if (compactHome) 42 else 55))
         )
 
         statistics.addView(
@@ -224,7 +225,7 @@ ReminderScheduler.schedule(this)
         mainCard.addView(statistics)
 
         content.addView(mainCard)
-        content.addView(space(18))
+        content.addView(space(if (compactHome) 10 else 18))
 
         // Карточки доходов и расходов
 
@@ -241,7 +242,7 @@ ReminderScheduler.schedule(this)
 
         cards.addView(
             incomeCard,
-            LinearLayout.LayoutParams(0, dp(125), 1f).apply {
+            LinearLayout.LayoutParams(0, dp(if (compactHome) 105 else 125), 1f).apply {
                 marginEnd = dp(7)
             }
         )
@@ -255,13 +256,13 @@ ReminderScheduler.schedule(this)
 
         cards.addView(
             expenseCard,
-            LinearLayout.LayoutParams(0, dp(125), 1f).apply {
+            LinearLayout.LayoutParams(0, dp(if (compactHome) 105 else 125), 1f).apply {
                 marginStart = dp(7)
             }
         )
 
         content.addView(cards)
-        content.addView(space(12))
+        content.addView(space(if (compactHome) 8 else 12))
 
         val savingsCard = makeCard("Накопления", "") {
             showSavingsDialog()
@@ -270,39 +271,39 @@ ReminderScheduler.schedule(this)
         savingsCard.addView(space(7))
         savingsCard.addView(savingsCardText)
         content.addView(savingsCard)
-        content.addView(space(12))
+        content.addView(space(if (compactHome) 8 else 12))
 
         val balanceCard = makeCard("Остаток за месяц", "Доходы минус расходы") { }
-        balanceCardText = label("", 22f, green)
+        balanceCardText = label("", if (compactHome) 19f else 22f, green)
         balanceCardText.typeface = Typeface.DEFAULT_BOLD
         balanceCard.addView(space(7))
         balanceCard.addView(balanceCardText)
         content.addView(balanceCard)
-        content.addView(space(20))
+        content.addView(space(if (compactHome) 12 else 20))
 
         // Кнопки добавления дохода и расхода
 
         val addIncomeButton = TextView(this).apply {
             text = "+  Добавить доход"
-            textSize = 17f
+            textSize = if (compactHome) 15f else 17f
             gravity = Gravity.CENTER
             setTextColor(Color.WHITE)
             typeface = Typeface.DEFAULT_BOLD
             setBackgroundDrawable(rounded(green, 16))
-            setPadding(dp(15), dp(15), dp(15), dp(15))
+            setPadding(dp(11), dp(if (compactHome) 10 else 15), dp(11), dp(if (compactHome) 10 else 15))
             setOnClickListener { showIncomeDialog() }
         }
         content.addView(addIncomeButton)
-        content.addView(space(8))
+        content.addView(space(if (compactHome) 6 else 8))
 
         val addButton = TextView(this).apply {
             text = "+  Добавить расход"
-            textSize = 17f
+            textSize = if (compactHome) 15f else 17f
             gravity = Gravity.CENTER
             setTextColor(Color.WHITE)
             typeface = Typeface.DEFAULT_BOLD
             setBackgroundDrawable(rounded(green, 16))
-            setPadding(dp(15), dp(17), dp(15), dp(17))
+            setPadding(dp(11), dp(if (compactHome) 10 else 17), dp(11), dp(if (compactHome) 10 else 17))
 
             setOnClickListener {
                 showExpenseDialog()
@@ -310,15 +311,14 @@ ReminderScheduler.schedule(this)
         }
 
         content.addView(addButton)
-        content.addView(space(25))
+        content.addView(space(if (compactHome) 12 else 25))
 
         historyContainer = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(0, dp(12), 0, dp(10))
         }
 
-        scroll.addView(content)
-        homeScreen = scroll
+        homeScreen = content
 
         screenContainer = FrameLayout(this)
         screenContainer.addView(
@@ -613,7 +613,7 @@ ReminderScheduler.schedule(this)
 
         val page = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(20), dp(24), dp(20), dp(20))
+            setPadding(0, dp(24), 0, dp(20))
             setBackgroundColor(bgColor)
         }
 
@@ -624,17 +624,28 @@ ReminderScheduler.schedule(this)
             else -> "История"
         }
 
-        page.addView(label(titleText, 25f, dark).apply {
+        val header = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+
+        val back = label("←", 28f, dark).apply {
+            gravity = Gravity.CENTER
+            setBackgroundDrawable(rounded(cardColor, 14))
+            isClickable = true
+            isFocusable = true
+            setOnClickListener { showHomeScreen() }
+        }
+
+        header.addView(back, LinearLayout.LayoutParams(dp(44), dp(44)))
+        header.addView(space(12))
+        header.addView(label(titleText, 25f, dark).apply {
             typeface = Typeface.DEFAULT_BOLD
         })
 
+        page.addView(header)
         page.addView(space(12))
 
-        page.addView(dialogButton("← Назад") {
-            showHomeScreen()
-        })
-
-        page.addView(space(12))
 
         val list = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -677,24 +688,34 @@ ReminderScheduler.schedule(this)
 
                 val actions = LinearLayout(this).apply {
                     orientation = LinearLayout.HORIZONTAL
+                    gravity = Gravity.CENTER_VERTICAL
                 }
 
                 actions.addView(dialogButton(
-                    "Изменить",
+                    "✏",
                     if (isDarkTheme) Color.rgb(54, 78, 66)
-                    else if (isDarkTheme) Color.rgb(54, 78, 66) else Color.rgb(235, 242, 237)
+                    else Color.rgb(235, 242, 237)
                 ) {
                     showOperationEditor(index)
                 }.apply {
                     setTextColor(dark)
-                }, LinearLayout.LayoutParams(0, -2, 1f))
+                    textSize = 20f
+                    minWidth = 0
+                    setPadding(0, 0, 0, 0)
+                    contentDescription = "Изменить операцию"
+                }, LinearLayout.LayoutParams(dp(40), dp(40)))
 
-                actions.addView(space(6))
+                actions.addView(space(8))
 
-                actions.addView(dialogButton("Удалить", red) {
+                actions.addView(dialogButton("🗑", red) {
                     deleteOperation(index)
                     showHistory(typeFilter)
-                }, LinearLayout.LayoutParams(0, -2, 1f))
+                }.apply {
+                    textSize = 20f
+                    minWidth = 0
+                    setPadding(0, 0, 0, 0)
+                    contentDescription = "Удалить операцию"
+                }, LinearLayout.LayoutParams(dp(40), dp(40)))
 
                 row.addView(actions)
                 list.addView(row)
@@ -744,7 +765,7 @@ ReminderScheduler.schedule(this)
 
         val settings = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(20), dp(24), dp(20), dp(20))
+            setPadding(0, dp(24), 0, dp(20))
             setBackgroundColor(bgColor)
         }
 
@@ -1292,7 +1313,7 @@ ReminderScheduler.schedule(this)
             )
 
             setLayout(
-                resources.displayMetrics.widthPixels - dp(40),
+                resources.displayMetrics.widthPixels - dp(8),
                 -2
             )
         }
