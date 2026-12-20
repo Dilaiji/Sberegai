@@ -43,6 +43,7 @@ class MainActivity : Activity() {
     private lateinit var savingsGoalText: TextView
     private lateinit var savingsPercentText: TextView
     private lateinit var savingsProgress: ProgressBar
+    private lateinit var savingsProgressRow: LinearLayout
     private lateinit var historyContainer: LinearLayout
     private lateinit var bottomNavigation: LinearLayout
     private lateinit var screenContainer: FrameLayout
@@ -306,7 +307,7 @@ ReminderScheduler.schedule(this)
         savingsInfo.addView(savingsGoalText)
         savingsInfo.addView(space(7))
 
-        val progressRow = LinearLayout(this).apply {
+        savingsProgressRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
         }
@@ -316,14 +317,14 @@ ReminderScheduler.schedule(this)
             progressTintList = android.content.res.ColorStateList.valueOf(Color.rgb(75, 165, 245))
             progressBackgroundTintList = android.content.res.ColorStateList.valueOf(Color.rgb(75, 115, 105))
         }
-        progressRow.addView(savingsProgress, LinearLayout.LayoutParams(0, dp(7), 1f))
+        savingsProgressRow.addView(savingsProgress, LinearLayout.LayoutParams(0, dp(7), 1f))
 
         savingsPercentText = label("0%", 12f, Color.rgb(160, 210, 255)).apply {
             typeface = Typeface.DEFAULT_BOLD
             setPadding(dp(8), 0, 0, 0)
         }
-        progressRow.addView(savingsPercentText)
-        savingsInfo.addView(progressRow)
+        savingsProgressRow.addView(savingsPercentText)
+        savingsInfo.addView(savingsProgressRow)
 
         savingsCard.addView(savingsInfo, LinearLayout.LayoutParams(0, -2, 1f))
 
@@ -600,6 +601,7 @@ ReminderScheduler.schedule(this)
         }
         savingsProgress.progress = percent
         savingsPercentText.text = "$percent%"
+        savingsProgressRow.visibility = if (goal > 0) View.VISIBLE else View.GONE
 
         balanceCardText.text = if (balance >= 0) {
             "+${money(balance)}"
@@ -1290,7 +1292,8 @@ ReminderScheduler.schedule(this)
             "Сколько хочешь накопить?",
             "Например, 50000",
             "Сохранить",
-            if (goal > 0) goal.toString() else ""
+            if (goal > 0) goal.toString() else "",
+            allowZero = true
         ) { amount ->
 
             goal = amount
@@ -1366,6 +1369,7 @@ ReminderScheduler.schedule(this)
         hint: String,
         buttonText: String,
         initialValue: String = "",
+        allowZero: Boolean = false,
         onSave: (Double) -> Unit
     ) {
         val dialog = createDialog()
@@ -1412,7 +1416,7 @@ ReminderScheduler.schedule(this)
                     .replace(",", ".")
                     .toDoubleOrNull()
 
-                if (amount != null && amount > 0) {
+                if (amount != null && (amount > 0 || (allowZero && amount == 0.0))) {
                     dialog.dismiss()
                     onSave(amount)
                 } else {
