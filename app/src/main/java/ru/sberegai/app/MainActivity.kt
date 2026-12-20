@@ -3,6 +3,10 @@ package ru.sberegai.app
 import android.app.Activity
 import android.app.Dialog
 import android.graphics.Color
+import android.text.SpannableString
+import android.text.Spanned
+import android.text.style.RelativeSizeSpan
+import android.text.style.StyleSpan
 import android.graphics.Typeface
 import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.GradientDrawable
@@ -1037,7 +1041,11 @@ ReminderScheduler.schedule(this)
 
         items.forEachIndexed { index, title ->
             val item = TextView(this).apply {
-                text = title
+                text = SpannableString(title).apply {
+                    val iconEnd = title.indexOf(10.toChar()).let { if (it >= 0) it else title.length }
+                    setSpan(RelativeSizeSpan(1.8f), 0, iconEnd, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                    setSpan(StyleSpan(Typeface.BOLD), 0, iconEnd, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                }
                 textSize = 11f
                 gravity = Gravity.CENTER
                 setTextColor(if (index == selectedTab) green else gray)
