@@ -1042,7 +1042,7 @@ ReminderScheduler.schedule(this)
             val item = TextView(this).apply {
                 text = SpannableString(title).apply {
                     val iconEnd = title.indexOf(10.toChar()).let { if (it >= 0) it else title.length }
-                    setSpan(RelativeSizeSpan(1.8f), 0, iconEnd, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                    setSpan(RelativeSizeSpan(2.4f), 0, iconEnd, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
                     setSpan(StyleSpan(Typeface.BOLD), 0, iconEnd, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
                 }
                 textSize = 11f
