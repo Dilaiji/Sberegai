@@ -1661,7 +1661,7 @@ private fun addOperation(
             page.addView(space(12))
 
             val cardHeight = dp(190)
-            val overlapStep = dp(105)
+            val overlapStep = dp(78)
 
             val stack = FrameLayout(this)
             val stackHeight = cardHeight + (loyaltyCards.size - 1) * overlapStep
