@@ -45,6 +45,13 @@ class MainActivity : Activity() {
     private lateinit var savingsProgress: ProgressBar
     private lateinit var savingsProgressRow: LinearLayout
     private lateinit var historyContainer: LinearLayout
+    private lateinit var overviewContainer: LinearLayout
+    private lateinit var todayExpensesText: TextView
+    private lateinit var categoryBreakdownContainer: LinearLayout
+    private lateinit var limitCard: LinearLayout
+    private lateinit var limitText: TextView
+    private lateinit var comparisonCard: LinearLayout
+    private lateinit var comparisonText: TextView
     private lateinit var bottomNavigation: LinearLayout
     private lateinit var screenContainer: FrameLayout
     private lateinit var homeScreen: LinearLayout
@@ -82,7 +89,8 @@ class MainActivity : Activity() {
         var amount: Double,
         var type: String,
         val date: Long,
-        var name: String
+        var name: String,
+        var category: String = "Прочее"
     )
 
     private val operations = mutableListOf<Operation>()
@@ -424,6 +432,55 @@ ReminderScheduler.schedule(this)
         content.addView(addButtons)
         content.addView(space(12))
 
+        overviewContainer = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(0, dp(6), 0, dp(10))
+        }
+
+        overviewContainer.addView(
+            label("Обзор финансов", 19f, dark).apply {
+                typeface = Typeface.DEFAULT_BOLD
+                setPadding(dp(2), dp(6), 0, dp(10))
+            }
+        )
+
+        val todayCard = makeCard("Расходы сегодня", "", {})
+        todayExpensesText = label("0,00 ₽", 21f, dark).apply {
+            typeface = Typeface.DEFAULT_BOLD
+        }
+        todayCard.addView(space(6))
+        todayCard.addView(todayExpensesText)
+        overviewContainer.addView(todayCard)
+        overviewContainer.addView(space(10))
+
+        val categoryCard = makeCard("Структура расходов", "", {})
+        categoryBreakdownContainer = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+        }
+        categoryCard.addView(space(6))
+        categoryCard.addView(categoryBreakdownContainer)
+        overviewContainer.addView(categoryCard)
+        overviewContainer.addView(space(10))
+
+        limitCard = makeCard("Лимит расходов", "", {
+            showMonthlyLimitDialog()
+        })
+        limitText = label("", 14f, gray)
+        limitCard.addView(space(6))
+        limitCard.addView(limitText)
+        limitCard.visibility = View.GONE
+        overviewContainer.addView(limitCard)
+        overviewContainer.addView(space(10))
+
+        comparisonCard = makeCard("Сравнение с прошлым месяцем", "", {})
+        comparisonText = label("", 14f, gray)
+        comparisonCard.addView(space(6))
+        comparisonCard.addView(comparisonText)
+        comparisonCard.visibility = View.GONE
+        overviewContainer.addView(comparisonCard)
+
+        content.addView(overviewContainer)
+
         historyContainer = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(0, dp(12), 0, dp(10))
@@ -497,7 +554,8 @@ ReminderScheduler.schedule(this)
                             "income" -> "Доход"
                             "saving" -> "Пополнение накоплений"
                             else -> "Операция"
-                        })
+                        }),
+                        item.optString("category", "Прочее")
                     )
                 )
             }
@@ -519,6 +577,7 @@ ReminderScheduler.schedule(this)
             item.put("date", operation.date)
             item.put("name", operation.name)
 
+            item.put("category", operation.category)
             array.put(item)
         }
 
@@ -527,10 +586,15 @@ ReminderScheduler.schedule(this)
             .apply()
     }
 
-    private fun addOperation(amount: Double, type: String, name: String) {
+    private fun addOperation(
+        amount: Double,
+        type: String,
+        name: String,
+        category: String = "Прочее"
+    ) {
         operations.add(
             0,
-            Operation(amount, type, System.currentTimeMillis(), name)
+            Operation(amount, type, System.currentTimeMillis(), name, category)
         )
         saveOperations()
     }
@@ -560,6 +624,74 @@ ReminderScheduler.schedule(this)
         val (start, end) = getSelectedMonthRange()
         return operations
             .filter { it.type == "expense" && it.date >= start && it.date < end }
+            .sumOf { it.amount }
+    }
+
+    private fun updateCategoryBreakdown() {
+        categoryBreakdownContainer.removeAllViews()
+
+        val (start, end) = getSelectedMonthRange()
+
+        val categories = operations
+            .filter {
+                it.type == "expense" &&
+                it.date >= start &&
+                it.date < end
+            }
+            .groupBy { it.category.ifBlank { "Прочее" } }
+            .mapValues { (_, items) -> items.sumOf { it.amount } }
+            .toList()
+            .sortedByDescending { it.second }
+
+        val total = categories.sumOf { it.second }
+
+        if (categories.isEmpty() || total <= 0) {
+            categoryBreakdownContainer.addView(
+                label("Пока нет расходов", 14f, gray)
+            )
+            return
+        }
+
+        categories.forEach { (category, amount) ->
+            val percent = (amount / total * 100).toInt()
+
+            val row = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(0, dp(7), 0, dp(7))
+            }
+
+            row.addView(
+                label(category, 14f, dark),
+                LinearLayout.LayoutParams(0, -2, 1f)
+            )
+
+            row.addView(
+                label("${money(amount)}  ($percent%)", 13f, gray)
+            )
+
+            categoryBreakdownContainer.addView(row)
+        }
+    }
+
+    private fun getTodayExpenses(): Double {
+        val today = Calendar.getInstance().apply {
+            set(Calendar.HOUR_OF_DAY, 0)
+            set(Calendar.MINUTE, 0)
+            set(Calendar.SECOND, 0)
+            set(Calendar.MILLISECOND, 0)
+        }
+
+        val start = today.timeInMillis
+        today.add(Calendar.DAY_OF_MONTH, 1)
+        val end = today.timeInMillis
+
+        return operations
+            .filter {
+                it.type == "expense" &&
+                it.date >= start &&
+                it.date < end
+            }
             .sumOf { it.amount }
     }
 
@@ -596,6 +728,10 @@ ReminderScheduler.schedule(this)
 
         incomeCardText.text = money(income)
         expenseCardText.text = money(expenses)
+        todayExpensesText.text = money(getTodayExpenses())
+        updateCategoryBreakdown()
+        updateMonthlyLimit()
+        updateMonthlyComparison()
 
         savingsAmountText.text = money(savings)
         savingsGoalText.text = if (goal > 0) {
@@ -1115,6 +1251,45 @@ ReminderScheduler.schedule(this)
             setPadding(dp(12), dp(10), dp(12), dp(10))
         }
         content.addView(amountInput, LinearLayout.LayoutParams(-1, dp(50)))
+        var categorySpinner: Spinner? = null
+
+        if (operation.type == "expense") {
+            val categories = listOf(
+                "Продукты",
+                "Транспорт",
+                "Дом и коммунальные услуги",
+                "Дети",
+                "Здоровье",
+                "Одежда",
+                "Развлечения",
+                "Прочее"
+            )
+
+            content.addView(space(10))
+            content.addView(label("Категория расхода", 13f, gray))
+            content.addView(space(6))
+
+            val adapter = ArrayAdapter(
+                this,
+                android.R.layout.simple_spinner_item,
+                categories
+            ).apply {
+                setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item)
+            }
+
+            val spinner = Spinner(this).apply {
+                this.adapter = adapter
+                val currentCategory = categories.indexOf(operation.category)
+                setSelection(if (currentCategory >= 0) currentCategory else categories.lastIndex)
+            }
+            categorySpinner = spinner
+
+            content.addView(
+                spinner,
+                LinearLayout.LayoutParams(-1, dp(50))
+            )
+        }
+
         content.addView(space(15))
         content.addView(dialogButton("Сохранить") {
             val name = nameInput.text.toString().trim()
@@ -1124,6 +1299,9 @@ ReminderScheduler.schedule(this)
             } else {
                 operation.name = name
                 operation.amount = amount
+                categorySpinner?.selectedItem?.toString()?.let {
+                    operation.category = it
+                }
                 // Дата намеренно не меняется при редактировании.
                 saveOperations()
                 recalculateSavings()
@@ -1166,13 +1344,107 @@ ReminderScheduler.schedule(this)
     }
 
     private fun showExpenseDialog() {
-        showNamedAmountDialog("Новый расход", "Сколько потратил?", "Например, 200", "Расход") { name, amount ->
-            total += amount
-            prefs.edit().putFloat("total", total.toFloat()).apply()
-            addOperation(amount, "expense", name)
-            updateScreen()
-            Toast.makeText(this, "Расход сохранён", Toast.LENGTH_SHORT).show()
+        val categories = listOf(
+            "Продукты",
+            "Транспорт",
+            "Дом и коммунальные услуги",
+            "Дети",
+            "Здоровье",
+            "Одежда",
+            "Развлечения",
+            "Прочее"
+        )
+
+        val dialog = createDialog()
+        val content = dialogContent()
+
+        content.addView(label("Новый расход", 22f, dark).apply {
+            typeface = Typeface.DEFAULT_BOLD
+        })
+        content.addView(space(8))
+        content.addView(label("Сколько потратил?", 14f, gray))
+        content.addView(space(12))
+
+        val nameInput = EditText(this).apply {
+            hint = "Название операции"
+            setText("Расход")
+            setSingleLine(true)
+            setTextColor(dark)
+            setPadding(dp(14), dp(12), dp(14), dp(12))
+            background = rounded(
+                if (isDarkTheme) Color.rgb(25, 46, 37)
+                else Color.rgb(240, 245, 241), 12
+            )
         }
+        content.addView(nameInput, LinearLayout.LayoutParams(-1, dp(50)))
+        content.addView(space(8))
+
+        val amountInput = EditText(this).apply {
+            hint = "Например, 200"
+            inputType = 8194
+            setSingleLine(true)
+            setTextColor(dark)
+            setPadding(dp(14), dp(12), dp(14), dp(12))
+            background = rounded(
+                if (isDarkTheme) Color.rgb(25, 46, 37)
+                else Color.rgb(240, 245, 241), 12
+            )
+        }
+        content.addView(amountInput, LinearLayout.LayoutParams(-1, dp(50)))
+        content.addView(space(10))
+        content.addView(label("Категория расхода", 13f, gray))
+        content.addView(space(6))
+
+        val adapter = ArrayAdapter(
+            this,
+            android.R.layout.simple_spinner_item,
+            categories
+        ).apply {
+            setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item)
+        }
+        val categorySpinner = Spinner(this).apply {
+            this.adapter = adapter
+            setSelection(categories.indexOf("Прочее"))
+        }
+        content.addView(categorySpinner, LinearLayout.LayoutParams(-1, dp(50)))
+        content.addView(space(15))
+
+        content.addView(dialogButton("Сохранить") {
+            val name = nameInput.text.toString().trim()
+            val amount = amountInput.text.toString()
+                .replace(",", ".").toDoubleOrNull()
+
+            if (name.isBlank() || amount == null || amount <= 0) {
+                Toast.makeText(
+                    this, "Введи название и корректную сумму",
+                    Toast.LENGTH_SHORT
+                ).show()
+            } else {
+                val category = categorySpinner.selectedItem.toString()
+                total += amount
+                prefs.edit().putFloat("total", total.toFloat()).apply()
+                addOperation(amount, "expense", name, category)
+                updateScreen()
+                dialog.dismiss()
+                Toast.makeText(
+                    this, "Расход сохранён",
+                    Toast.LENGTH_SHORT
+                ).show()
+            }
+        })
+        content.addView(space(8))
+        content.addView(
+            dialogButton(
+                "Отмена",
+                if (isDarkTheme) Color.rgb(54, 78, 66)
+                else Color.rgb(235, 242, 237)
+            ) {
+                dialog.dismiss()
+            }.apply { setTextColor(dark) }
+        )
+
+        dialog.setContentView(content)
+        showDialogWindow(dialog)
     }
 
     // Окно накоплений
@@ -1317,6 +1589,108 @@ ReminderScheduler.schedule(this)
             Toast.makeText(
                 this,
                 "Цель сохранена!",
+                Toast.LENGTH_SHORT
+            ).show()
+        }
+    }
+
+    private fun getPreviousMonthExpenses(): Double {
+        val previousMonth = selectedMonth.clone() as Calendar
+        previousMonth.add(Calendar.MONTH, -1)
+        previousMonth.set(Calendar.DAY_OF_MONTH, 1)
+        previousMonth.set(Calendar.HOUR_OF_DAY, 0)
+        previousMonth.set(Calendar.MINUTE, 0)
+        previousMonth.set(Calendar.SECOND, 0)
+        previousMonth.set(Calendar.MILLISECOND, 0)
+
+        val start = previousMonth.timeInMillis
+        previousMonth.add(Calendar.MONTH, 1)
+        val end = previousMonth.timeInMillis
+
+        return operations
+            .filter {
+                it.type == "expense" &&
+                it.date >= start &&
+                it.date < end
+            }
+            .sumOf { it.amount }
+    }
+
+    private fun updateMonthlyComparison() {
+        val previous = getPreviousMonthExpenses()
+        if (previous <= 0) {
+            comparisonCard.visibility = View.GONE
+            return
+        }
+
+        comparisonCard.visibility = View.VISIBLE
+        val current = getMonthExpenses()
+        val difference = current - previous
+        val percent = (kotlin.math.abs(difference) / previous * 100).toInt()
+
+        val changeText = when {
+            difference > 0 -> "На ${money(difference)} больше (+$percent%)"
+            difference < 0 -> "На ${money(kotlin.math.abs(difference))} меньше (-$percent%)"
+            else -> "Расходы не изменились (0%)"
+        }
+
+        comparisonText.text =
+            "За выбранный месяц: ${money(current)}\nЗа прошлый месяц: ${money(previous)}\n$changeText"
+        comparisonText.setTextColor(
+            when {
+                difference > 0 -> red
+                difference < 0 -> green
+                else -> gray
+            }
+        )
+    }
+
+    private fun updateMonthlyLimit() {
+        val limit = prefs.getFloat(getMonthlyLimitKey(), 0f).toDouble()
+
+        if (limit <= 0) {
+            limitCard.visibility = View.GONE
+            return
+        }
+
+        limitCard.visibility = View.VISIBLE
+
+        val spent = getMonthExpenses()
+        val remaining = limit - spent
+
+        limitText.text = if (remaining >= 0) {
+            "Потрачено: ${money(spent)}\nОсталось: ${money(remaining)}"
+        } else {
+            "Потрачено: ${money(spent)}\nПревышение: ${money(kotlin.math.abs(remaining))}"
+        }
+
+        limitText.setTextColor(if (remaining < 0) red else gray)
+    }
+
+    private fun getMonthlyLimitKey(): String {
+        return "expense_limit_${selectedMonth.get(Calendar.YEAR)}_${selectedMonth.get(Calendar.MONTH) + 1}"
+    }
+
+    private fun showMonthlyLimitDialog() {
+        val currentLimit = prefs.getFloat(getMonthlyLimitKey(), 0f).toDouble()
+
+        showAmountDialog(
+            "Лимит расходов",
+            "Укажи максимальную сумму расходов за месяц. Ноль отключает лимит.",
+            "Например, 30000",
+            "Сохранить",
+            if (currentLimit > 0) currentLimit.toString() else "",
+            allowZero = true
+        ) { amount ->
+            prefs.edit()
+                .putFloat(getMonthlyLimitKey(), amount.toFloat())
+                .apply()
+
+            updateScreen()
+
+            Toast.makeText(
+                this,
+                if (amount > 0) "Месячный лимит сохранён" else "Лимит отключён",
                 Toast.LENGTH_SHORT
             ).show()
         }
