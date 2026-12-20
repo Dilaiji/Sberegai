@@ -1677,6 +1677,17 @@ private fun addOperation(
                     setPadding(dp(20), dp(16), dp(20), dp(10))
                     background = createLoyaltyCardBackground(card.storeName, index)
                     elevation = dp((loyaltyCards.size - index) * 2).toFloat()
+                    outlineProvider = object : android.view.ViewOutlineProvider() {
+                        override fun getOutline(
+                            view: View,
+                            outline: android.graphics.Outline
+                        ) {
+                            outline.setRoundRect(
+                                0, 0, view.width, view.height,
+                                dp(22).toFloat()
+                            )
+                        }
+                    }
                     clipToOutline = true
                     setOnClickListener { showLoyaltyCardDetails(card) }
 
