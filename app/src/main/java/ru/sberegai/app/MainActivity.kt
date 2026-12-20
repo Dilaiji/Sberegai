@@ -412,7 +412,8 @@ ReminderScheduler.schedule(this)
             setTextColor(Color.WHITE)
             typeface = Typeface.DEFAULT_BOLD
             setBackgroundDrawable(rounded(green, 16))
-            setPadding(dp(5), dp(13), dp(5), dp(13))
+            setPadding(dp(5), 0, dp(5), 0)
+            minHeight = dp(48)
             setOnClickListener { showIncomeDialog() }
         }
         val addExpenseButton = TextView(this).apply {
@@ -424,7 +425,8 @@ ReminderScheduler.schedule(this)
             setTextColor(Color.WHITE)
             typeface = Typeface.DEFAULT_BOLD
             setBackgroundDrawable(rounded(red, 16))
-            setPadding(dp(5), dp(13), dp(5), dp(13))
+            setPadding(dp(5), 0, dp(5), 0)
+            minHeight = dp(48)
             setOnClickListener { showExpenseDialog() }
         }
 
