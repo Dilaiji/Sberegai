@@ -1690,7 +1690,7 @@ private fun addOperation(
                     }
                     clipToOutline = true
                     setOnClickListener {
-                        cardView.animate()
+                        animate()
                             .scaleX(1.04f)
                             .scaleY(1.04f)
                             .translationZ(dp(12).toFloat())
