@@ -48,6 +48,7 @@ class MainActivity : Activity() {
     private lateinit var bottomNavigation: LinearLayout
     private lateinit var screenContainer: FrameLayout
     private lateinit var homeScreen: LinearLayout
+    private lateinit var homeScroll: ScrollView
     private var selectedTab = 0
     private val selectedMonth = Calendar.getInstance()
 
@@ -430,9 +431,18 @@ ReminderScheduler.schedule(this)
 
         homeScreen = content
 
+        homeScroll = ScrollView(this).apply {
+            isFillViewport = true
+            clipToPadding = false
+        }
+        homeScroll.addView(
+            homeScreen,
+            ScrollView.LayoutParams(-1, -2)
+        )
+
         screenContainer = FrameLayout(this)
         screenContainer.addView(
-            homeScreen,
+            homeScroll,
             FrameLayout.LayoutParams(-1, -1)
         )
 
@@ -907,7 +917,7 @@ ReminderScheduler.schedule(this)
         selectNavigationTab(0)
         screenContainer.removeAllViews()
         screenContainer.addView(
-            homeScreen,
+            homeScroll,
             FrameLayout.LayoutParams(-1, -1)
         )
     }
