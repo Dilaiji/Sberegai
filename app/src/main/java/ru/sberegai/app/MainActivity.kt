@@ -19,6 +19,11 @@ import android.widget.*
 import com.google.mlkit.vision.barcode.common.Barcode
 import com.google.mlkit.vision.codescanner.GmsBarcodeScannerOptions
 import com.google.mlkit.vision.codescanner.GmsBarcodeScanning
+import com.google.zxing.BarcodeFormat
+import com.google.zxing.MultiFormatWriter
+import android.graphics.Bitmap
+import android.view.MotionEvent
+import java.util.UUID
 import org.json.JSONArray
 import org.json.JSONObject
 import java.text.SimpleDateFormat
@@ -100,6 +105,16 @@ class MainActivity : Activity() {
 
     private val operations = mutableListOf<Operation>()
 
+    private data class LoyaltyCard(
+        val id: String,
+        var storeName: String,
+        var cardNumber: String,
+        var barcodeFormat: Int
+    )
+
+    private val loyaltyCards = mutableListOf<LoyaltyCard>()
+
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         if (android.os.Build.VERSION.SDK_INT >= 33) {
@@ -116,6 +131,7 @@ ReminderScheduler.schedule(this)
         goal = prefs.getFloat("goal", 0f).toDouble()
 
         loadOperations()
+        loadLoyaltyCards()
 
         window.statusBarColor = bgColor
         window.navigationBarColor = bgColor
@@ -541,6 +557,47 @@ ReminderScheduler.schedule(this)
         }
     }
 
+    // Загрузка бонусных карт
+    private fun loadLoyaltyCards() {
+        loyaltyCards.clear()
+        val saved = prefs.getString("loyalty_cards", "[]") ?: "[]"
+
+        try {
+            val array = JSONArray(saved)
+            for (i in 0 until array.length()) {
+                val item = array.getJSONObject(i)
+                loyaltyCards.add(
+                    LoyaltyCard(
+                        item.getString("id"),
+                        item.getString("storeName"),
+                        item.getString("cardNumber"),
+                        item.optInt("barcodeFormat", Barcode.FORMAT_CODE_128)
+                    )
+                )
+            }
+        } catch (_: Exception) {
+            loyaltyCards.clear()
+        }
+    }
+
+    // Сохранение бонусных карт
+    private fun saveLoyaltyCards() {
+        val array = JSONArray()
+
+        for (card in loyaltyCards) {
+            val item = JSONObject()
+            item.put("id", card.id)
+            item.put("storeName", card.storeName)
+            item.put("cardNumber", card.cardNumber)
+            item.put("barcodeFormat", card.barcodeFormat)
+            array.put(item)
+        }
+
+        prefs.edit()
+            .putString("loyalty_cards", array.toString())
+            .apply()
+    }
+
     // Загрузка новых операций
 
     private fun loadOperations() {
@@ -717,6 +774,77 @@ private fun startReceiptScanner() {
             ).show()
         }
 }
+
+    // Отдельный сканер бонусных карт
+    private fun startLoyaltyCardScanner(cardToEdit: LoyaltyCard? = null) {
+        val options = GmsBarcodeScannerOptions.Builder()
+            .setBarcodeFormats(
+                Barcode.FORMAT_QR_CODE,
+                Barcode.FORMAT_CODE_128,
+                Barcode.FORMAT_EAN_13,
+                Barcode.FORMAT_EAN_8,
+                Barcode.FORMAT_UPC_A,
+                Barcode.FORMAT_UPC_E
+            )
+            .build()
+
+        GmsBarcodeScanning.getClient(this, options)
+            .startScan()
+            .addOnSuccessListener { barcode ->
+                val raw = barcode.rawValue
+                if (raw.isNullOrBlank()) {
+                    Toast.makeText(this, "Не удалось прочитать карту", Toast.LENGTH_LONG).show()
+                } else {
+                    showLoyaltyCardEditor(
+                        card = cardToEdit,
+                        prefillNumber = raw,
+                        prefillFormat = barcode.format
+                    )
+                }
+            }
+            .addOnCanceledListener {
+                Toast.makeText(this, "Сканирование отменено", Toast.LENGTH_SHORT).show()
+            }
+            .addOnFailureListener {
+                Toast.makeText(this, "Не удалось запустить сканер. Проверь Google Play", Toast.LENGTH_LONG).show()
+            }
+    }
+
+    private fun loyaltyBarcodeFormat(format: Int): BarcodeFormat {
+        return when (format) {
+            Barcode.FORMAT_CODE_128 -> BarcodeFormat.CODE_128
+            Barcode.FORMAT_QR_CODE -> BarcodeFormat.QR_CODE
+            Barcode.FORMAT_EAN_13 -> BarcodeFormat.EAN_13
+            Barcode.FORMAT_EAN_8 -> BarcodeFormat.EAN_8
+            Barcode.FORMAT_UPC_A -> BarcodeFormat.UPC_A
+            Barcode.FORMAT_UPC_E -> BarcodeFormat.UPC_E
+            else -> BarcodeFormat.CODE_128
+        }
+    }
+
+    // Генерация штрихкода на телефоне, без интернета
+    private fun generateLoyaltyBarcode(card: LoyaltyCard): Bitmap? {
+        return try {
+            val format = loyaltyBarcodeFormat(card.barcodeFormat)
+            val isQr = format == BarcodeFormat.QR_CODE
+            val width = if (isQr) 720 else 1100
+            val height = if (isQr) 720 else 340
+            val matrix = MultiFormatWriter().encode(
+                card.cardNumber, format, width, height
+            )
+            val pixels = IntArray(width * height)
+            for (y in 0 until height) {
+                for (x in 0 until width) {
+                    pixels[y * width + x] =
+                        if (matrix[x, y]) Color.BLACK else Color.WHITE
+                }
+            }
+            Bitmap.createBitmap(pixels, width, height, Bitmap.Config.ARGB_8888)
+        } catch (_: Exception) {
+            null
+        }
+    }
+
 private fun addOperation(
         amount: Double,
         type: String,
@@ -1335,10 +1463,7 @@ private fun addOperation(
                             selectNavigationTab(1)
                             startReceiptScanner()
                         }
-                        2 -> {
-                            selectNavigationTab(2)
-                            Toast.makeText(this@MainActivity, "Раздел «Бонус карты» появится позже", Toast.LENGTH_SHORT).show()
-                        }
+                        2 -> showLoyaltyCardsScreen()
                         3 -> showHistory()
                         4 -> showSettingsScreen()
                     }
@@ -1351,6 +1476,521 @@ private fun addOperation(
         }
 
         return navigation
+    }
+
+
+    // Офлайн-оформление бонусных карт
+    private fun createLoyaltyCardBackground(
+        storeName: String,
+        cardIndex: Int
+    ): android.graphics.drawable.Drawable {
+        val name = storeName.lowercase()
+
+        return object : android.graphics.drawable.Drawable() {
+            override fun draw(canvas: android.graphics.Canvas) {
+                val b = bounds
+                val w = b.width().toFloat()
+                val h = b.height().toFloat()
+
+                val paint = android.graphics.Paint(
+                    android.graphics.Paint.ANTI_ALIAS_FLAG
+                )
+
+                val p5 = name.contains("пят")
+                val magnet = name.contains("магнит")
+                val lenta = name.contains("лент")
+                val perek = name.contains("перекрест") ||
+                            name.contains("перекрёст")
+
+                val palette = listOf(
+                    Color.rgb(32, 130, 91),
+                    Color.rgb(45, 105, 155),
+                    Color.rgb(145, 95, 155),
+                    Color.rgb(190, 125, 45)
+                )
+
+                val base = when {
+                    p5 -> Color.WHITE
+                    magnet -> Color.rgb(217, 35, 50)
+                    lenta -> Color.rgb(23, 77, 155)
+                    perek -> Color.rgb(35, 150, 90)
+                    else -> palette[cardIndex % palette.size]
+                }
+
+                paint.color = base
+                val rounded = android.graphics.Path().apply {
+                    addRoundRect(
+                        android.graphics.RectF(0f, 0f, w, h),
+                        22f * resources.displayMetrics.density,
+                        22f * resources.displayMetrics.density,
+                        android.graphics.Path.Direction.CW
+                    )
+                }
+
+                canvas.save()
+                canvas.clipPath(rounded)
+                canvas.drawRect(0f, 0f, w, h, paint)
+
+                if (p5) {
+                    val colors = listOf(
+                        Color.rgb(229, 57, 53),
+                        Color.rgb(54, 168, 82)
+                    )
+                    for (row in 0..3) {
+                        for (col in 0..4) {
+                            paint.color = colors[(row + col) % 2]
+                            canvas.drawCircle(
+                                w * 0.62f + col * w * 0.075f,
+                                h * 0.22f + row * h * 0.17f,
+                                h * 0.045f,
+                                paint
+                            )
+                        }
+                    }
+                }
+
+                if (lenta) {
+                    paint.color = Color.rgb(246, 211, 41)
+                    canvas.drawCircle(
+                        w * 1.03f,
+                        h * 0.5f,
+                        h * 0.43f,
+                        paint
+                    )
+                }
+
+                if (perek) {
+                    val cx = w * 0.76f
+                    val cy = h * 0.48f
+                    val petalColors = listOf(
+                        Color.rgb(245, 231, 123),
+                        Color.rgb(21, 91, 50),
+                        Color.WHITE,
+                        Color.rgb(199, 217, 74)
+                    )
+
+                    for (i in 0..3) {
+                        canvas.save()
+                        canvas.rotate(i * 90f, cx, cy)
+                        paint.color = petalColors[i]
+
+                        val petalWidth = h * 0.14f
+                        val petalNear = h * 0.03f
+                        val petalFar = h * 0.22f
+
+                        val petal = android.graphics.Path().apply {
+                            moveTo(cx, cy)
+                            cubicTo(
+                                cx - petalWidth, cy - petalNear,
+                                cx - petalWidth, cy - petalFar * 0.82f,
+                                cx, cy - petalFar
+                            )
+                            cubicTo(
+                                cx + petalWidth, cy - petalFar * 0.82f,
+                                cx + petalWidth, cy - petalNear,
+                                cx, cy
+                            )
+                            close()
+                        }
+                        canvas.drawPath(petal, paint)
+                        canvas.restore()
+                    }
+                }
+
+                canvas.restore()
+            }
+
+            override fun setAlpha(alpha: Int) {}
+            override fun setColorFilter(
+                colorFilter: android.graphics.ColorFilter?
+            ) {}
+            override fun getOpacity(): Int =
+                android.graphics.PixelFormat.TRANSLUCENT
+        }
+    }
+
+    private fun showLoyaltyCardsScreen() {
+        selectNavigationTab(2)
+        screenContainer.removeAllViews()
+
+        val page = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(18), dp(24), dp(18), dp(16))
+            setBackgroundColor(bgColor)
+        }
+
+        val header = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+
+        val addButton = TextView(this).apply {
+            text = "+"
+            textSize = 42f
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(green)
+            gravity = Gravity.CENTER
+            setPadding(dp(4), 0, dp(18), 0)
+            setOnClickListener { showLoyaltyCardEditor() }
+        }
+
+        val title = TextView(this).apply {
+            text = "Бонус карты"
+            textSize = 25f
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(dark)
+        }
+
+        header.addView(addButton)
+        header.addView(title)
+        page.addView(header)
+        page.addView(space(24))
+
+        if (loyaltyCards.isEmpty()) {
+            val empty = label(
+                "Здесь будут храниться твои бонусные карты.\n\nНажми +, чтобы добавить первую карту.",
+                16f,
+                gray
+            )
+            empty.gravity = Gravity.CENTER
+            page.addView(
+                empty,
+                LinearLayout.LayoutParams(-1, 0, 1f)
+            )
+        } else {
+            val hint = label("Проведи вверх или вниз, чтобы переключать карты", 13f, gray)
+            page.addView(hint)
+            page.addView(space(14))
+
+            val stack = FrameLayout(this)
+            val cardHeight = dp(190)
+
+            val visibleCards = loyaltyCards.take(10).reversed()
+            visibleCards.forEachIndexed { index, card ->
+                val cardView = TextView(this).apply {
+                    text = "${card.storeName}\n\n•••• ${card.cardNumber.takeLast(4)}"
+                    textSize = 19f
+                    typeface = Typeface.DEFAULT_BOLD
+                    val isWhiteCard =
+                        card.storeName.lowercase().contains("пят")
+                    setTextColor(
+                        if (isWhiteCard) Color.rgb(45, 45, 45)
+                        else Color.WHITE
+                    )
+                    gravity = Gravity.TOP or Gravity.START
+                    setPadding(dp(22), dp(22), dp(18), dp(18))
+                    background = createLoyaltyCardBackground(
+                        card.storeName,
+                        loyaltyCards.indexOf(card)
+                    )
+                    elevation = dp((index + 1) * 3).toFloat()
+                    var touchStartX = 0f
+                    var touchStartY = 0f
+                    var isLongPressDrag = false
+
+                    setOnTouchListener { view, event ->
+                        when (event.action) {
+                            MotionEvent.ACTION_DOWN -> {
+                                touchStartX = event.x
+                                touchStartY = event.y
+                                isLongPressDrag = false
+                                true
+                            }
+
+                            MotionEvent.ACTION_MOVE -> {
+                                val deltaY = event.y - touchStartY
+                                val heldTime = event.eventTime - event.downTime
+
+                                if (heldTime >= 500 && kotlin.math.abs(deltaY) > dp(8)) {
+                                    isLongPressDrag = true
+                                }
+
+                                if (isLongPressDrag) {
+                                    view.translationY = deltaY
+                                }
+                                true
+                            }
+
+                            MotionEvent.ACTION_UP -> {
+                                val deltaY = event.y - touchStartY
+                                val deltaX = event.x - touchStartX
+
+                                if (isLongPressDrag) {
+                                    val oldIndex = loyaltyCards.indexOfFirst {
+                                        it.id == card.id
+                                    }
+
+                                    if (oldIndex >= 0) {
+                                        val offset = kotlin.math.round(
+                                            deltaY / dp(24).toFloat()
+                                        ).toInt()
+
+                                        val newIndex = (oldIndex - offset).coerceIn(
+                                            0,
+                                            minOf(9, loyaltyCards.lastIndex)
+                                        )
+
+                                        val movedCard = loyaltyCards.removeAt(oldIndex)
+                                        loyaltyCards.add(newIndex, movedCard)
+                                        saveLoyaltyCards()
+                                    }
+
+                                    view.translationY = 0f
+                                    showLoyaltyCardsScreen()
+                                } else if (
+                                    kotlin.math.abs(deltaY) > dp(35) &&
+                                    kotlin.math.abs(deltaY) > kotlin.math.abs(deltaX)
+                                ) {
+                                    if (deltaY < 0) {
+                                        val first = loyaltyCards.removeAt(0)
+                                        loyaltyCards.add(first)
+                                    } else {
+                                        val last = loyaltyCards.removeAt(loyaltyCards.lastIndex)
+                                        loyaltyCards.add(0, last)
+                                    }
+                                    saveLoyaltyCards()
+                                    showLoyaltyCardsScreen()
+                                } else {
+                                    view.performClick()
+                                }
+                                true
+                            }
+
+                            MotionEvent.ACTION_CANCEL -> {
+                                view.translationY = 0f
+                                true
+                            }
+
+                            else -> true
+                        }
+                    }
+
+                    setOnClickListener { showLoyaltyCardDetails(card) }
+                }
+                val top = dp(index * 24)
+                val params = FrameLayout.LayoutParams(-1, cardHeight).apply {
+                    topMargin = top
+                }
+                stack.addView(cardView, params)
+            }
+
+
+
+            page.addView(
+                stack,
+                LinearLayout.LayoutParams(-1, cardHeight + dp((visibleCards.size - 1).coerceAtLeast(0) * 24))
+            )
+            page.addView(space(18))
+
+            val count = label("Всего карт: ${loyaltyCards.size}", 14f, gray)
+            page.addView(count)
+            page.addView(space(12))
+
+            val list = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+            }
+            loyaltyCards.forEach { card ->
+                val row = TextView(this).apply {
+                    text = "${card.storeName}     •••• ${card.cardNumber.takeLast(4)}"
+                    textSize = 15f
+                    setTextColor(dark)
+                    setPadding(dp(16), dp(16), dp(16), dp(16))
+                    background = rounded(cardColor, 14)
+                    setOnClickListener { showLoyaltyCardDetails(card) }
+                }
+                list.addView(row, LinearLayout.LayoutParams(-1, -2).apply {
+                    bottomMargin = dp(8)
+                })
+            }
+            val scroll = ScrollView(this).apply { addView(list) }
+            page.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
+        }
+
+        screenContainer.addView(page, FrameLayout.LayoutParams(-1, -1))
+    }
+
+    private fun showLoyaltyCardDetails(card: LoyaltyCard) {
+        val dialog = createDialog()
+        val content = dialogContent()
+
+        content.addView(label(card.storeName, 22f, dark).apply {
+            typeface = Typeface.DEFAULT_BOLD
+            gravity = Gravity.CENTER
+        })
+        content.addView(space(18))
+
+        val bitmap = generateLoyaltyBarcode(card)
+        if (bitmap == null) {
+            content.addView(label("Не удалось создать код для этой карты", 15f, red))
+        } else {
+            val image = ImageView(this).apply {
+                setImageBitmap(bitmap)
+                setBackgroundColor(Color.WHITE)
+                setPadding(dp(8), dp(8), dp(8), dp(8))
+                adjustViewBounds = true
+                scaleType = ImageView.ScaleType.FIT_CENTER
+            }
+            content.addView(image, LinearLayout.LayoutParams(-1, dp(250)))
+        }
+
+        content.addView(space(10))
+        content.addView(label(card.cardNumber, 16f, dark).apply {
+            gravity = Gravity.CENTER
+        })
+        content.addView(space(18))
+        content.addView(dialogButton("Изменить") {
+            dialog.dismiss()
+            showLoyaltyCardEditor(card)
+        })
+        content.addView(space(8))
+        content.addView(dialogButton("Удалить", red) {
+            val confirm = createDialog()
+            val confirmContent = dialogContent()
+
+            confirmContent.addView(label("Удалить карту?", 21f, dark).apply {
+                typeface = Typeface.DEFAULT_BOLD
+            })
+            confirmContent.addView(space(10))
+            confirmContent.addView(
+                label("Карта «${card.storeName}» будет удалена с телефона.", 15f, gray)
+            )
+            confirmContent.addView(space(18))
+            confirmContent.addView(dialogButton("Да, удалить", red) {
+                loyaltyCards.removeAll { it.id == card.id }
+                saveLoyaltyCards()
+                confirm.dismiss()
+                dialog.dismiss()
+                showLoyaltyCardsScreen()
+            })
+            confirmContent.addView(space(8))
+            confirmContent.addView(dialogButton("Отмена", gray) {
+                confirm.dismiss()
+            })
+
+            confirm.setContentView(confirmContent)
+            showDialogWindow(confirm)
+        })
+        content.addView(space(8))
+        content.addView(dialogButton("Закрыть", gray) { dialog.dismiss() })
+
+        dialog.setContentView(content)
+        showDialogWindow(dialog)
+    }
+
+
+    private fun showLoyaltyCardEditor(
+        card: LoyaltyCard? = null,
+        prefillNumber: String = "",
+        prefillFormat: Int = Barcode.FORMAT_CODE_128
+    ) {
+        val dialog = createDialog()
+        val content = dialogContent()
+
+        content.addView(label(
+            if (card == null) "Добавить бонусную карту" else "Изменить карту",
+            21f,
+            dark
+        ).apply {
+            typeface = Typeface.DEFAULT_BOLD
+        })
+        content.addView(space(16))
+
+        content.addView(label("Название магазина", 14f, gray))
+        val nameInput = EditText(this).apply {
+            setSingleLine(true)
+            hint = "Например, Пятёрочка"
+            setText(card?.storeName ?: "")
+            textSize = 16f
+            setTextColor(dark)
+        }
+        content.addView(nameInput)
+
+        content.addView(space(12))
+        content.addView(label("Номер карты или код", 14f, gray))
+        val numberInput = EditText(this).apply {
+            setSingleLine(true)
+            hint = "Введите номер карты"
+            setText(prefillNumber.ifBlank { card?.cardNumber ?: "" })
+            textSize = 16f
+            setTextColor(dark)
+        }
+        content.addView(numberInput)
+
+        val formats = listOf(
+            "Штрихкод Code 128" to Barcode.FORMAT_CODE_128,
+            "QR-код" to Barcode.FORMAT_QR_CODE,
+            "EAN-13" to Barcode.FORMAT_EAN_13,
+            "EAN-8" to Barcode.FORMAT_EAN_8,
+            "UPC-A" to Barcode.FORMAT_UPC_A,
+            "UPC-E" to Barcode.FORMAT_UPC_E
+        )
+
+        content.addView(space(12))
+        content.addView(label("Формат кода", 14f, gray))
+        val formatSpinner = Spinner(this)
+        formatSpinner.adapter = ArrayAdapter(
+            this,
+            android.R.layout.simple_spinner_dropdown_item,
+            formats.map { it.first }
+        )
+        val selectedFormat = if (prefillNumber.isNotBlank()) {
+            prefillFormat
+        } else {
+            card?.barcodeFormat ?: prefillFormat
+        }
+        val selectedIndex = formats.indexOfFirst { it.second == selectedFormat }
+            .let { if (it < 0) 0 else it }
+        formatSpinner.setSelection(selectedIndex)
+        content.addView(formatSpinner)
+
+        content.addView(space(14))
+        content.addView(dialogButton("Сканировать карту") {
+            dialog.dismiss()
+            startLoyaltyCardScanner(card)
+        })
+        content.addView(space(8))
+        content.addView(dialogButton("Сохранить") {
+            val storeName = nameInput.text.toString().trim()
+            val cardNumber = numberInput.text.toString().trim()
+
+            if (storeName.isBlank()) {
+                nameInput.error = "Введи название магазина"
+                return@dialogButton
+            }
+            if (cardNumber.isBlank()) {
+                numberInput.error = "Введи номер карты"
+                return@dialogButton
+            }
+
+            val format = formats[formatSpinner.selectedItemPosition].second
+
+            if (card == null) {
+                loyaltyCards.add(
+                    0,
+                    LoyaltyCard(
+                        UUID.randomUUID().toString(),
+                        storeName,
+                        cardNumber,
+                        format
+                    )
+                )
+            } else {
+                card.storeName = storeName
+                card.cardNumber = cardNumber
+                card.barcodeFormat = format
+            }
+
+            saveLoyaltyCards()
+            dialog.dismiss()
+            showLoyaltyCardsScreen()
+        })
+        content.addView(space(8))
+        content.addView(dialogButton("Отмена", gray) {
+            dialog.dismiss()
+        })
+
+        dialog.setContentView(content)
+        showDialogWindow(dialog)
     }
 
     private fun showOperationEditor(index: Int, typeFilter: String? = null) {
