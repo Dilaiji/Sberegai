@@ -848,7 +848,7 @@ ReminderScheduler.schedule(this)
                         isClickable = true
                         isFocusable = true
                         contentDescription = "Изменить операцию"
-                        setOnClickListener { showOperationEditor(index) }
+                        setOnClickListener { showOperationEditor(index, typeFilter) }
                     },
                     LinearLayout.LayoutParams(dp(34), dp(38))
                 )
@@ -1074,7 +1074,7 @@ ReminderScheduler.schedule(this)
         return navigation
     }
 
-    private fun showOperationEditor(index: Int) {
+    private fun showOperationEditor(index: Int, typeFilter: String? = null) {
         if (index !in operations.indices) return
         val operation = operations[index]
         val dialog = createDialog()
@@ -1117,6 +1117,7 @@ ReminderScheduler.schedule(this)
                 recalculateSavings()
                 updateScreen()
                 dialog.dismiss()
+                showHistory(typeFilter)
                 Toast.makeText(this, "Операция изменена", Toast.LENGTH_SHORT).show()
             }
         })
@@ -1238,7 +1239,7 @@ ReminderScheduler.schedule(this)
         content.addView(space(8))
 
         content.addView(
-            dialogButton("История пополнений") {
+            dialogButton("Управление накоплениями") {
                 dialog.dismiss()
                 showHistory("saving")
             }
