@@ -34,11 +34,17 @@ class MainActivity : Activity() {
     private lateinit var incomeCardText: TextView
     private lateinit var expenseCardText: TextView
     private lateinit var balanceCardText: TextView
+    private lateinit var selectedMonthText: TextView
+    private lateinit var savingsAmountText: TextView
+    private lateinit var savingsGoalText: TextView
+    private lateinit var savingsPercentText: TextView
+    private lateinit var savingsProgress: ProgressBar
     private lateinit var historyContainer: LinearLayout
     private lateinit var bottomNavigation: LinearLayout
     private lateinit var screenContainer: FrameLayout
     private lateinit var homeScreen: LinearLayout
     private var selectedTab = 0
+    private val selectedMonth = Calendar.getInstance()
 
     private var isDarkTheme = false
 
@@ -123,195 +129,295 @@ ReminderScheduler.schedule(this)
             setTextColor(dark)
             typeface = Typeface.DEFAULT_BOLD
         }
-
         headerRow.addView(header, LinearLayout.LayoutParams(0, -2, 1f))
+
+        val bellButton = TextView(this).apply {
+            text = "🔔"
+            textSize = 21f
+            gravity = Gravity.CENTER
+            setPadding(dp(8), dp(6), dp(8), dp(6))
+            setOnClickListener {
+                Toast.makeText(this@MainActivity, "Напоминания настраиваются в разделе «Настройки»", Toast.LENGTH_SHORT).show()
+            }
+        }
+        headerRow.addView(bellButton)
 
         val menuButton = TextView(this).apply {
             text = "☰"
-            textSize = 28f
+            textSize = 27f
             setTextColor(dark)
             gravity = Gravity.CENTER
-            setPadding(dp(12), dp(4), dp(4), dp(4))
+            setPadding(dp(10), dp(4), dp(4), dp(4))
             setOnClickListener {
                 Toast.makeText(this@MainActivity, "Дополнительные функции появятся здесь", Toast.LENGTH_SHORT).show()
             }
         }
-
         headerRow.addView(menuButton)
         content.addView(headerRow)
+        content.addView(space(12))
 
-        val subtitle = label(
-            "ТВОИ ДЕНЬГИ ПОД КОНТРОЛЕМ",
-            12f,
-            gray
-        )
-
-        subtitle.setPadding(0, dp(3), 0, dp(if (compactHome) 12 else 22))
-        content.addView(subtitle)
-
-        // Карточка расходов: месяц и неделя
-
-        val mainCard = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(if (compactHome) 12 else 18), dp(if (compactHome) 12 else 18), dp(if (compactHome) 12 else 18), dp(if (compactHome) 12 else 18))
-            setBackgroundDrawable(rounded(green, 22))
-        }
-
-        mainCard.addView(
-            label("МОИ РАСХОДЫ", 12f, Color.WHITE)
-        )
-
-        mainCard.addView(space(if (compactHome) 8 else 15))
-
-        val statistics = LinearLayout(this).apply {
+        // Выбор месяца
+        val monthSelector = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(8), dp(2), dp(8), dp(2))
+            setBackgroundDrawable(rounded(cardColor, 14))
         }
 
-        val monthColumn = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
+        val previousMonth = TextView(this).apply {
+            text = "‹"
+            textSize = 30f
+            setTextColor(dark)
+            gravity = Gravity.CENTER
+            setOnClickListener { changeSelectedMonth(-1) }
         }
+        monthSelector.addView(previousMonth, LinearLayout.LayoutParams(dp(48), dp(42)))
 
-        monthColumn.addView(
-            label("ЗА МЕСЯЦ", 12f, Color.WHITE)
-        )
-
-        monthText = TextView(this).apply {
-            textSize = if (compactHome) 25f else 29f
-            setTextColor(Color.WHITE)
+        selectedMonthText = TextView(this).apply {
+            textSize = 16f
+            setTextColor(dark)
             typeface = Typeface.DEFAULT_BOLD
-            setPadding(0, dp(7), 0, 0)
+            gravity = Gravity.CENTER
         }
+        monthSelector.addView(selectedMonthText, LinearLayout.LayoutParams(0, dp(42), 1f))
 
-        monthColumn.addView(monthText)
-
-        val divider = View(this).apply {
-            setBackgroundColor(Color.argb(120, 255, 255, 255))
+        val nextMonth = TextView(this).apply {
+            text = "›"
+            textSize = 30f
+            setTextColor(dark)
+            gravity = Gravity.CENTER
+            setOnClickListener { changeSelectedMonth(1) }
         }
+        monthSelector.addView(nextMonth, LinearLayout.LayoutParams(dp(48), dp(42)))
+        content.addView(monthSelector)
+        content.addView(space(12))
 
-        val weekColumn = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(if (compactHome) 8 else 12), 0, 0, 0)
-        }
-
-        weekColumn.addView(
-            label("ЗА НЕДЕЛЮ", 11f, Color.WHITE)
-        )
-
-        weekText = TextView(this).apply {
-            textSize = if (compactHome) 16f else 19f
-            setTextColor(Color.WHITE)
-            typeface = Typeface.DEFAULT_BOLD
-            setPadding(0, dp(7), 0, 0)
-        }
-
-        weekColumn.addView(weekText)
-
-        statistics.addView(
-            monthColumn,
-            LinearLayout.LayoutParams(0, -2, 2f)
-        )
-
-        statistics.addView(
-            divider,
-            LinearLayout.LayoutParams(dp(1), dp(if (compactHome) 42 else 55))
-        )
-
-        statistics.addView(
-            weekColumn,
-            LinearLayout.LayoutParams(0, -2, 1f)
-        )
-
-        mainCard.addView(statistics)
-
-        content.addView(mainCard)
-        content.addView(space(if (compactHome) 10 else 18))
-
-        // Карточки доходов и расходов
-
+        // Доходы и расходы
         val cards = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
         }
 
-        val incomeCard = makeCard("Доходы", "Записывай поступления") {
-            showHistory("income")
-        }
-        incomeCardText = label("", 12f, green)
-        incomeCard.addView(space(7))
-        incomeCard.addView(incomeCardText)
-
-        cards.addView(
-            incomeCard,
-            LinearLayout.LayoutParams(0, dp(if (compactHome) 105 else 125), 1f).apply {
-                marginEnd = dp(7)
+        fun makeSummaryCard(
+            title: String,
+            backgroundColor: Int,
+            amountColor: Int,
+            icon: String,
+            onClick: () -> Unit
+        ): LinearLayout {
+            val card = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(dp(12), dp(12), dp(10), dp(12))
+                setBackgroundDrawable(rounded(backgroundColor, 18))
+                isClickable = true
+                isFocusable = true
+                setOnClickListener { onClick() }
             }
-        )
 
-        val expenseCard = makeCard("Расходы", "Записывай покупки") {
-            showHistory("expense")
-        }
-        expenseCardText = label("", 12f, red)
-        expenseCard.addView(space(7))
-        expenseCard.addView(expenseCardText)
-
-        cards.addView(
-            expenseCard,
-            LinearLayout.LayoutParams(0, dp(if (compactHome) 105 else 125), 1f).apply {
-                marginStart = dp(7)
+            val top = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
             }
-        )
 
+            val iconView = TextView(this).apply {
+                text = icon
+                textSize = 20f
+                gravity = Gravity.CENTER
+                setTextColor(Color.WHITE)
+                setBackgroundDrawable(rounded(
+                    if (title == "Доходы") Color.rgb(65, 155, 105) else Color.rgb(150, 65, 80),
+                    30
+                ))
+            }
+            top.addView(iconView, LinearLayout.LayoutParams(dp(38), dp(38)))
+
+            val titleView = label(title, 16f, Color.WHITE).apply {
+                typeface = Typeface.DEFAULT_BOLD
+                setPadding(dp(8), 0, 0, 0)
+            }
+            top.addView(titleView)
+            card.addView(top)
+            card.addView(space(9))
+
+            val amount = label("", 17f, amountColor).apply {
+                typeface = Typeface.DEFAULT_BOLD
+            }
+            if (title == "Доходы") incomeCardText = amount else expenseCardText = amount
+            card.addView(amount)
+            card.addView(space(4))
+            card.addView(label("За месяц", 11f, Color.LTGRAY))
+            return card
+        }
+
+        val incomeCard = makeSummaryCard(
+            "Доходы",
+            Color.rgb(37, 91, 67),
+            Color.rgb(160, 240, 185),
+            "↑"
+        ) { showHistory("income") }
+
+        val expenseCard = makeSummaryCard(
+            "Расходы",
+            Color.rgb(105, 43, 53),
+            Color.rgb(245, 155, 165),
+            "↓"
+        ) { showHistory("expense") }
+
+        cards.addView(incomeCard, LinearLayout.LayoutParams(0, dp(if (compactHome) 120 else 132), 1f).apply {
+            marginEnd = dp(6)
+        })
+        cards.addView(expenseCard, LinearLayout.LayoutParams(0, dp(if (compactHome) 120 else 132), 1f).apply {
+            marginStart = dp(6)
+        })
         content.addView(cards)
-        content.addView(space(if (compactHome) 8 else 12))
+        content.addView(space(10))
 
-        val savingsCard = makeCard("Накопления", "") {
-            showSavingsDialog()
+        // Накопления
+        val savingsCard = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(15), dp(14), dp(12), dp(14))
+            setBackgroundDrawable(rounded(Color.rgb(38, 91, 75), 20))
+            isClickable = true
+            isFocusable = true
+            setOnClickListener { showSavingsDialog() }
         }
-        savingsCardText = label("", 12f, gray)
-        savingsCard.addView(space(7))
-        savingsCard.addView(savingsCardText)
+
+        val savingsInfo = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+        }
+        savingsInfo.addView(label("Накопления", 17f, Color.WHITE).apply {
+            typeface = Typeface.DEFAULT_BOLD
+        })
+        savingsInfo.addView(space(5))
+
+        savingsAmountText = label("", 23f, Color.WHITE).apply {
+            typeface = Typeface.DEFAULT_BOLD
+        }
+        savingsCardText = savingsAmountText
+        savingsInfo.addView(savingsAmountText)
+        savingsInfo.addView(label("Накоплено из цели", 11f, Color.rgb(205, 225, 215)))
+        savingsInfo.addView(space(8))
+
+        savingsGoalText = label("", 13f, Color.rgb(145, 205, 255))
+        savingsInfo.addView(savingsGoalText)
+        savingsInfo.addView(space(7))
+
+        val progressRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        savingsProgress = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
+            max = 100
+            progress = 0
+            progressTintList = android.content.res.ColorStateList.valueOf(Color.rgb(75, 165, 245))
+            progressBackgroundTintList = android.content.res.ColorStateList.valueOf(Color.rgb(75, 115, 105))
+        }
+        progressRow.addView(savingsProgress, LinearLayout.LayoutParams(0, dp(7), 1f))
+
+        savingsPercentText = label("0%", 12f, Color.rgb(160, 210, 255)).apply {
+            typeface = Typeface.DEFAULT_BOLD
+            setPadding(dp(8), 0, 0, 0)
+        }
+        progressRow.addView(savingsPercentText)
+        savingsInfo.addView(progressRow)
+
+        savingsCard.addView(savingsInfo, LinearLayout.LayoutParams(0, -2, 1f))
+
+        val piggy = TextView(this).apply {
+            text = "🐖\n🪙₽"
+            textSize = 27f
+            gravity = Gravity.CENTER
+        }
+        savingsCard.addView(piggy, LinearLayout.LayoutParams(dp(66), dp(88)))
+
+        val savingsArrow = label("›", 30f, Color.WHITE).apply {
+            gravity = Gravity.CENTER
+        }
+        savingsCard.addView(savingsArrow, LinearLayout.LayoutParams(dp(22), -1))
+
         content.addView(savingsCard)
-        content.addView(space(if (compactHome) 8 else 12))
+        content.addView(space(10))
 
-        val balanceCard = makeCard("Остаток за месяц", "Доходы минус расходы") { }
-        balanceCardText = label("", if (compactHome) 19f else 22f, green)
-        balanceCardText.typeface = Typeface.DEFAULT_BOLD
-        balanceCard.addView(space(7))
-        balanceCard.addView(balanceCardText)
+        // Остаток за месяц
+        val balanceCard = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(15), dp(12), dp(15), dp(12))
+            setBackgroundDrawable(rounded(cardColor, 18))
+        }
+
+        val balanceInfo = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+        }
+        balanceCardText = label("", 21f, Color.rgb(145, 205, 165)).apply {
+            typeface = Typeface.DEFAULT_BOLD
+        }
+        balanceInfo.addView(balanceCardText)
+        balanceInfo.addView(space(3))
+        balanceInfo.addView(label("Остаток за месяц", 12f, gray))
+        balanceCard.addView(balanceInfo, LinearLayout.LayoutParams(0, -2, 1f))
+
+        val wallet = FrameLayout(this).apply {
+            val body = View(this@MainActivity).apply {
+                setBackgroundDrawable(rounded(Color.rgb(35, 155, 95), 12))
+            }
+            addView(body, FrameLayout.LayoutParams(dp(57), dp(39), Gravity.CENTER))
+
+            val flap = View(this@MainActivity).apply {
+                setBackgroundDrawable(rounded(Color.rgb(25, 125, 75), 9))
+            }
+            addView(flap, FrameLayout.LayoutParams(
+                dp(24), dp(31), Gravity.CENTER_VERTICAL or Gravity.RIGHT
+            ))
+
+            val clasp = View(this@MainActivity).apply {
+                setBackgroundDrawable(rounded(Color.rgb(235, 190, 65), 5))
+            }
+            addView(clasp, FrameLayout.LayoutParams(
+                dp(9), dp(13), Gravity.CENTER_VERTICAL or Gravity.RIGHT
+            ).apply {
+                rightMargin = dp(7)
+            })
+        }
+        balanceCard.addView(wallet, LinearLayout.LayoutParams(dp(65), dp(52)))
         content.addView(balanceCard)
-        content.addView(space(if (compactHome) 12 else 20))
+        content.addView(space(12))
 
-        // Кнопки добавления дохода и расхода
+        // Кнопки добавления
+        val addButtons = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+        }
 
         val addIncomeButton = TextView(this).apply {
-            text = "+  Добавить доход"
-            textSize = if (compactHome) 15f else 17f
+            text = "⊕  Добавить доход"
+            textSize = if (compactHome) 14f else 15f
             gravity = Gravity.CENTER
             setTextColor(Color.WHITE)
             typeface = Typeface.DEFAULT_BOLD
             setBackgroundDrawable(rounded(green, 16))
-            setPadding(dp(11), dp(if (compactHome) 10 else 15), dp(11), dp(if (compactHome) 10 else 15))
+            setPadding(dp(5), dp(13), dp(5), dp(13))
             setOnClickListener { showIncomeDialog() }
         }
-        content.addView(addIncomeButton)
-        content.addView(space(if (compactHome) 6 else 8))
-
-        val addButton = TextView(this).apply {
-            text = "+  Добавить расход"
-            textSize = if (compactHome) 15f else 17f
+        val addExpenseButton = TextView(this).apply {
+            text = "⊖  Добавить расход"
+            textSize = if (compactHome) 14f else 15f
             gravity = Gravity.CENTER
             setTextColor(Color.WHITE)
             typeface = Typeface.DEFAULT_BOLD
-            setBackgroundDrawable(rounded(green, 16))
-            setPadding(dp(11), dp(if (compactHome) 10 else 17), dp(11), dp(if (compactHome) 10 else 17))
-
-            setOnClickListener {
-                showExpenseDialog()
-            }
+            setBackgroundDrawable(rounded(red, 16))
+            setPadding(dp(5), dp(13), dp(5), dp(13))
+            setOnClickListener { showExpenseDialog() }
         }
 
-        content.addView(addButton)
-        content.addView(space(if (compactHome) 12 else 25))
+        addButtons.addView(addIncomeButton, LinearLayout.LayoutParams(0, -2, 1f).apply {
+            marginEnd = dp(5)
+        })
+        addButtons.addView(addExpenseButton, LinearLayout.LayoutParams(0, -2, 1f).apply {
+            marginStart = dp(5)
+        })
+        content.addView(addButtons)
+        content.addView(space(12))
 
         historyContainer = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -415,36 +521,33 @@ ReminderScheduler.schedule(this)
         saveOperations()
     }
 
-    private fun getMonthIncome(): Double {
-        val calendar = Calendar.getInstance()
-        calendar.set(Calendar.DAY_OF_MONTH, 1)
-        calendar.set(Calendar.HOUR_OF_DAY, 0)
-        calendar.set(Calendar.MINUTE, 0)
-        calendar.set(Calendar.SECOND, 0)
-        calendar.set(Calendar.MILLISECOND, 0)
-        val start = calendar.timeInMillis
-        return operations.filter { it.type == "income" && it.date >= start }.sumOf { it.amount }
+    private fun getSelectedMonthRange(): Pair<Long, Long> {
+        val startCalendar = (selectedMonth.clone() as Calendar).apply {
+            set(Calendar.DAY_OF_MONTH, 1)
+            set(Calendar.HOUR_OF_DAY, 0)
+            set(Calendar.MINUTE, 0)
+            set(Calendar.SECOND, 0)
+            set(Calendar.MILLISECOND, 0)
+        }
+        val endCalendar = (startCalendar.clone() as Calendar).apply {
+            add(Calendar.MONTH, 1)
+        }
+        return Pair(startCalendar.timeInMillis, endCalendar.timeInMillis)
     }
 
-    // Подсчёт расходов
+    private fun getMonthIncome(): Double {
+        val (start, end) = getSelectedMonthRange()
+        return operations
+            .filter { it.type == "income" && it.date >= start && it.date < end }
+            .sumOf { it.amount }
+    }
 
     private fun getMonthExpenses(): Double {
-        val calendar = Calendar.getInstance()
-
-        calendar.set(Calendar.DAY_OF_MONTH, 1)
-        calendar.set(Calendar.HOUR_OF_DAY, 0)
-        calendar.set(Calendar.MINUTE, 0)
-        calendar.set(Calendar.SECOND, 0)
-        calendar.set(Calendar.MILLISECOND, 0)
-
-        val start = calendar.timeInMillis
-
+        val (start, end) = getSelectedMonthRange()
         return operations
-            .filter {
-                it.type == "expense" && it.date >= start
-            }
+            .filter { it.type == "expense" && it.date >= start && it.date < end }
             .sumOf { it.amount }
-                }
+    }
 
     private fun getWeekExpenses(): Double {
         val calendar = Calendar.getInstance()
@@ -468,22 +571,46 @@ ReminderScheduler.schedule(this)
     // Обновление главного экрана
 
     private fun updateScreen() {
-        monthText.text = money(getMonthExpenses())
-        weekText.text = money(getWeekExpenses())
+        val income = getMonthIncome()
+        val expenses = getMonthExpenses()
+        val balance = income - expenses
 
-        incomeCardText.text = "За месяц: ${money(getMonthIncome())}"
-        expenseCardText.text = "За месяц: ${money(getMonthExpenses())}"
+        selectedMonthText.text = SimpleDateFormat(
+            "LLLL yyyy",
+            Locale("ru")
+        ).format(selectedMonth.time).replaceFirstChar { it.uppercase() }
 
-        savingsCardText.text =
-            "Накоплено: ${money(savings)}\nЦель: ${
-                if (goal > 0) money(goal) else "не задана"
-            }"
+        incomeCardText.text = money(income)
+        expenseCardText.text = money(expenses)
 
-        val balance = getMonthIncome() - getMonthExpenses()
-        balanceCardText.text = money(balance)
-        balanceCardText.setTextColor(if (balance < 0) red else green)
+        savingsAmountText.text = money(savings)
+        savingsGoalText.text = if (goal > 0) {
+            "Цель: ${money(goal)}"
+        } else {
+            "Цель пока не задана"
+        }
+
+        val percent = if (goal > 0) {
+            ((savings / goal) * 100).toInt().coerceIn(0, 100)
+        } else {
+            0
+        }
+        savingsProgress.progress = percent
+        savingsPercentText.text = "$percent%"
+
+        balanceCardText.text = if (balance >= 0) {
+            "+${money(balance)}"
+        } else {
+            "-${money(kotlin.math.abs(balance))}"
+        }
+        balanceCardText.setTextColor(if (balance < 0) red else Color.rgb(145, 235, 180))
 
         updateHistory()
+    }
+
+    private fun changeSelectedMonth(amount: Int) {
+        selectedMonth.add(Calendar.MONTH, amount)
+        updateScreen()
     }
 
     // История операций
