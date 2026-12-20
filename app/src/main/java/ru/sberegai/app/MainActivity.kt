@@ -1689,7 +1689,17 @@ private fun addOperation(
                         }
                     }
                     clipToOutline = true
-                    setOnClickListener { showLoyaltyCardDetails(card) }
+                    setOnClickListener {
+                        cardView.animate()
+                            .scaleX(1.04f)
+                            .scaleY(1.04f)
+                            .translationZ(dp(12).toFloat())
+                            .setDuration(180)
+                            .withEndAction {
+                                showLoyaltyCardDetails(card)
+                            }
+                            .start()
+                    }
 
                     setOnLongClickListener { view ->
                         val clip = android.content.ClipData.newPlainText("loyalty_card", card.id)
