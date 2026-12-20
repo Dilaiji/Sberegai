@@ -144,7 +144,7 @@ ReminderScheduler.schedule(this)
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(10), dp(20), dp(10), dp(16))
-            setBackgroundColor(bgColor)
+            setBackgroundColor(if (isDarkTheme) Color.rgb(8, 23, 13) else Color.rgb(239, 248, 241))
         }
 
 
@@ -195,13 +195,16 @@ ReminderScheduler.schedule(this)
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             setPadding(dp(8), dp(2), dp(8), dp(2))
-            setBackgroundDrawable(rounded(cardColor, 14))
+            setBackgroundDrawable(rounded(
+                if (isDarkTheme) Color.rgb(19, 48, 30) else Color.rgb(218, 239, 222),
+                14
+            ))
         }
 
         val previousMonth = TextView(this).apply {
             text = "‹"
             textSize = 30f
-            setTextColor(dark)
+            setTextColor(if (isDarkTheme) Color.rgb(235, 248, 238) else Color.rgb(28, 65, 39))
             gravity = Gravity.CENTER
             setOnClickListener { changeSelectedMonth(-1) }
         }
@@ -209,7 +212,7 @@ ReminderScheduler.schedule(this)
 
         selectedMonthText = TextView(this).apply {
             textSize = 16f
-            setTextColor(dark)
+            setTextColor(if (isDarkTheme) Color.rgb(235, 248, 238) else Color.rgb(28, 65, 39))
             typeface = Typeface.DEFAULT_BOLD
             gravity = Gravity.CENTER
         }
@@ -218,7 +221,7 @@ ReminderScheduler.schedule(this)
         val nextMonth = TextView(this).apply {
             text = "›"
             textSize = 30f
-            setTextColor(dark)
+            setTextColor(if (isDarkTheme) Color.rgb(235, 248, 238) else Color.rgb(28, 65, 39))
             gravity = Gravity.CENTER
             setOnClickListener { changeSelectedMonth(1) }
         }
@@ -238,11 +241,24 @@ ReminderScheduler.schedule(this)
             icon: String,
             onClick: () -> Unit
         ): LinearLayout {
-            val card = LinearLayout(this).apply {
+            val isIncome = title == "Доходы"
+    val cardBackground = if (isIncome) {
+        if (isDarkTheme) Color.rgb(13, 57, 25) else Color.rgb(220, 243, 224)
+    } else {
+        if (isDarkTheme) Color.rgb(68, 29, 27) else Color.rgb(250, 226, 224)
+    }
+    val mainAmountColor = if (isIncome) {
+        if (isDarkTheme) Color.rgb(105, 255, 125) else Color.rgb(24, 135, 62)
+    } else {
+        if (isDarkTheme) Color.rgb(255, 125, 120) else Color.rgb(195, 65, 60)
+    }
+    val mainTextColor = if (isDarkTheme) Color.WHITE else Color.rgb(35, 55, 42)
+
+    val card = LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
                 gravity = Gravity.CENTER_VERTICAL
                 setPadding(dp(12), dp(12), dp(10), dp(12))
-                setBackgroundDrawable(rounded(backgroundColor, 18))
+                setBackgroundDrawable(rounded(cardBackground, 18))
                 isClickable = true
                 isFocusable = true
                 setOnClickListener { onClick() }
@@ -257,15 +273,21 @@ ReminderScheduler.schedule(this)
                 text = icon
                 textSize = 20f
                 gravity = Gravity.CENTER
-                setTextColor(Color.WHITE)
+                setTextColor(
+                    mainAmountColor
+                )
                 setBackgroundDrawable(rounded(
-                    if (title == "Доходы") Color.rgb(65, 155, 105) else Color.rgb(150, 65, 80),
+                    if (isIncome) {
+                        if (isDarkTheme) Color.rgb(15, 125, 42) else Color.rgb(175, 225, 185)
+                    } else {
+                        if (isDarkTheme) Color.rgb(155, 55, 55) else Color.rgb(245, 190, 185)
+                    },
                     30
                 ))
             }
             top.addView(iconView, LinearLayout.LayoutParams(dp(38), dp(38)))
 
-            val titleView = label(title, 16f, Color.WHITE).apply {
+            val titleView = label(title, 16f, mainTextColor).apply {
                 typeface = Typeface.DEFAULT_BOLD
                 setPadding(dp(8), 0, 0, 0)
             }
@@ -273,27 +295,27 @@ ReminderScheduler.schedule(this)
             card.addView(top)
             card.addView(space(9))
 
-            val amount = label("", 17f, amountColor).apply {
+            val amount = label("", 17f, mainAmountColor).apply {
                 typeface = Typeface.DEFAULT_BOLD
             }
             if (title == "Доходы") incomeCardText = amount else expenseCardText = amount
             card.addView(amount)
             card.addView(space(4))
-            card.addView(label("За месяц", 11f, Color.LTGRAY))
+            card.addView(label("За месяц", 11f, if (isDarkTheme) Color.LTGRAY else Color.rgb(105, 125, 110)))
             return card
         }
 
         val incomeCard = makeSummaryCard(
             "Доходы",
-            Color.rgb(37, 91, 67),
-            Color.rgb(160, 240, 185),
+            Color.rgb(13, 57, 25),
+            Color.rgb(105, 255, 125),
             "↑"
         ) { showHistory("income") }
 
         val expenseCard = makeSummaryCard(
             "Расходы",
-            Color.rgb(105, 43, 53),
-            Color.rgb(245, 155, 165),
+            Color.rgb(68, 29, 27),
+            Color.rgb(255, 125, 120),
             "↓"
         ) { showHistory("expense") }
 
@@ -311,7 +333,10 @@ ReminderScheduler.schedule(this)
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             setPadding(dp(15), dp(14), dp(12), dp(14))
-            setBackgroundDrawable(rounded(Color.rgb(38, 91, 75), 20))
+            setBackgroundDrawable(rounded(
+                if (isDarkTheme) Color.rgb(14, 42, 25) else Color.rgb(218, 241, 222),
+                20
+            ))
             isClickable = true
             isFocusable = true
             setOnClickListener { showSavingsDialog() }
@@ -320,20 +345,20 @@ ReminderScheduler.schedule(this)
         val savingsInfo = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
         }
-        savingsInfo.addView(label("Накопления", 17f, Color.WHITE).apply {
+        savingsInfo.addView(label("Накопления", 17f, if (isDarkTheme) Color.WHITE else Color.rgb(28, 65, 39)).apply {
             typeface = Typeface.DEFAULT_BOLD
         })
         savingsInfo.addView(space(5))
 
-        savingsAmountText = label("", 23f, Color.WHITE).apply {
+        savingsAmountText = label("", 23f, if (isDarkTheme) Color.rgb(75, 175, 255) else Color.rgb(30, 115, 190)).apply {
             typeface = Typeface.DEFAULT_BOLD
         }
         savingsCardText = savingsAmountText
         savingsInfo.addView(savingsAmountText)
-        savingsInfo.addView(label("Накоплено из цели", 11f, Color.rgb(205, 225, 215)))
+        savingsInfo.addView(label("Накоплено из цели", 11f, if (isDarkTheme) Color.rgb(205, 225, 215) else Color.rgb(85, 115, 92)))
         savingsInfo.addView(space(8))
 
-        savingsGoalText = label("", 13f, Color.rgb(145, 205, 255))
+        savingsGoalText = label("", 13f, if (isDarkTheme) Color.rgb(145, 205, 255) else Color.rgb(45, 115, 175))
         savingsInfo.addView(savingsGoalText)
         savingsInfo.addView(space(7))
 
@@ -345,11 +370,11 @@ ReminderScheduler.schedule(this)
             max = 100
             progress = 0
             progressTintList = android.content.res.ColorStateList.valueOf(Color.rgb(75, 165, 245))
-            progressBackgroundTintList = android.content.res.ColorStateList.valueOf(Color.rgb(75, 115, 105))
+            progressBackgroundTintList = android.content.res.ColorStateList.valueOf(if (isDarkTheme) Color.rgb(75, 115, 105) else Color.rgb(170, 205, 178))
         }
         savingsProgressRow.addView(savingsProgress, LinearLayout.LayoutParams(0, dp(7), 1f))
 
-        savingsPercentText = label("0%", 12f, Color.rgb(160, 210, 255)).apply {
+        savingsPercentText = label("0%", 12f, if (isDarkTheme) Color.rgb(160, 210, 255) else Color.rgb(45, 115, 175)).apply {
             typeface = Typeface.DEFAULT_BOLD
             setPadding(dp(8), 0, 0, 0)
         }
@@ -381,18 +406,21 @@ ReminderScheduler.schedule(this)
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             setPadding(dp(15), dp(12), dp(15), dp(12))
-            setBackgroundDrawable(rounded(cardColor, 18))
+            setBackgroundDrawable(rounded(
+                if (isDarkTheme) Color.rgb(11, 49, 24) else Color.rgb(218, 241, 222),
+                18
+            ))
         }
 
         val balanceInfo = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
         }
-        balanceCardText = label("", 21f, Color.rgb(145, 205, 165)).apply {
+        balanceCardText = label("", 21f, if (isDarkTheme) Color.rgb(75, 215, 145) else Color.rgb(25, 135, 65)).apply {
             typeface = Typeface.DEFAULT_BOLD
         }
         balanceInfo.addView(balanceCardText)
         balanceInfo.addView(space(3))
-        balanceInfo.addView(label("Остаток за месяц", 12f, gray))
+        balanceInfo.addView(label("Остаток за месяц", 12f, if (isDarkTheme) Color.rgb(205, 225, 210) else Color.rgb(85, 115, 92)))
         balanceCard.addView(balanceInfo, LinearLayout.LayoutParams(0, -2, 1f))
 
         val wallet = android.widget.ImageView(this).apply {
@@ -999,7 +1027,7 @@ private fun addOperation(
         } else {
             "-${money(kotlin.math.abs(balance))}"
         }
-        balanceCardText.setTextColor(if (balance < 0) red else Color.rgb(145, 235, 180))
+        balanceCardText.setTextColor(if (balance < 0) red else if (isDarkTheme) Color.rgb(75, 215, 145) else Color.rgb(25, 135, 65))
 
         updateHistory()
     }
