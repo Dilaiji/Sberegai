@@ -356,14 +356,17 @@ ReminderScheduler.schedule(this)
         savingsProgressRow.addView(savingsPercentText)
         savingsInfo.addView(savingsProgressRow)
 
-        savingsCard.addView(savingsInfo, LinearLayout.LayoutParams(0, -2, 1f))
-
-        val piggy = TextView(this).apply {
-            text = "🐖\n🪙₽"
-            textSize = 27f
-            gravity = Gravity.CENTER
+        val piggy = android.widget.ImageView(this).apply {
+            setImageResource(R.drawable.piggy_bank)
+            scaleType = android.widget.ImageView.ScaleType.FIT_CENTER
+            contentDescription = "Копилка"
         }
-        savingsCard.addView(piggy, LinearLayout.LayoutParams(dp(66), dp(88)))
+        savingsCard.addView(piggy, LinearLayout.LayoutParams(dp(88), dp(88)))
+
+        savingsCard.addView(
+            savingsInfo,
+            LinearLayout.LayoutParams(0, -2, 1f)
+        )
 
         val savingsArrow = label("›", 30f, Color.WHITE).apply {
             gravity = Gravity.CENTER
@@ -392,29 +395,12 @@ ReminderScheduler.schedule(this)
         balanceInfo.addView(label("Остаток за месяц", 12f, gray))
         balanceCard.addView(balanceInfo, LinearLayout.LayoutParams(0, -2, 1f))
 
-        val wallet = FrameLayout(this).apply {
-            val body = View(this@MainActivity).apply {
-                setBackgroundDrawable(rounded(Color.rgb(35, 155, 95), 12))
-            }
-            addView(body, FrameLayout.LayoutParams(dp(57), dp(39), Gravity.CENTER))
-
-            val flap = View(this@MainActivity).apply {
-                setBackgroundDrawable(rounded(Color.rgb(25, 125, 75), 9))
-            }
-            addView(flap, FrameLayout.LayoutParams(
-                dp(24), dp(31), Gravity.CENTER_VERTICAL or Gravity.RIGHT
-            ))
-
-            val clasp = View(this@MainActivity).apply {
-                setBackgroundDrawable(rounded(Color.rgb(235, 190, 65), 5))
-            }
-            addView(clasp, FrameLayout.LayoutParams(
-                dp(9), dp(13), Gravity.CENTER_VERTICAL or Gravity.RIGHT
-            ).apply {
-                rightMargin = dp(7)
-            })
+        val wallet = android.widget.ImageView(this).apply {
+            setImageResource(R.drawable.wallet)
+            scaleType = android.widget.ImageView.ScaleType.FIT_CENTER
+            contentDescription = "Кошелёк"
         }
-        balanceCard.addView(wallet, LinearLayout.LayoutParams(dp(65), dp(52)))
+        balanceCard.addView(wallet, LinearLayout.LayoutParams(dp(100), dp(86)))
         content.addView(balanceCard)
         content.addView(space(12))
 
