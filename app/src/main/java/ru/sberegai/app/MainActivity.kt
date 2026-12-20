@@ -404,7 +404,9 @@ ReminderScheduler.schedule(this)
         }
 
         val addIncomeButton = TextView(this).apply {
-            text = "⊕  Добавить доход"
+            text = SpannableString("⊕  Добавить доход").apply {
+                setSpan(RelativeSizeSpan(1.8f), 0, 1, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+            }
             textSize = 15f
             gravity = Gravity.CENTER
             setTextColor(Color.WHITE)
@@ -414,7 +416,9 @@ ReminderScheduler.schedule(this)
             setOnClickListener { showIncomeDialog() }
         }
         val addExpenseButton = TextView(this).apply {
-            text = "⊖  Добавить расход"
+            text = SpannableString("⊖  Добавить расход").apply {
+                setSpan(RelativeSizeSpan(1.8f), 0, 1, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+            }
             textSize = 15f
             gravity = Gravity.CENTER
             setTextColor(Color.WHITE)
@@ -469,7 +473,6 @@ ReminderScheduler.schedule(this)
         limitText = label("", 14f, gray)
         limitCard.addView(space(6))
         limitCard.addView(limitText)
-        limitCard.visibility = View.GONE
         overviewContainer.addView(limitCard)
         overviewContainer.addView(space(10))
 
@@ -1649,12 +1652,13 @@ ReminderScheduler.schedule(this)
     private fun updateMonthlyLimit() {
         val limit = prefs.getFloat(getMonthlyLimitKey(), 0f).toDouble()
 
+        limitCard.visibility = View.VISIBLE
+
         if (limit <= 0) {
-            limitCard.visibility = View.GONE
+            limitText.text = "Лимит не установлен\nНажми, чтобы задать"
+            limitText.setTextColor(gray)
             return
         }
-
-        limitCard.visibility = View.VISIBLE
 
         val spent = getMonthExpenses()
         val remaining = limit - spent
@@ -1664,7 +1668,6 @@ ReminderScheduler.schedule(this)
         } else {
             "Потрачено: ${money(spent)}\nПревышение: ${money(kotlin.math.abs(remaining))}"
         }
-
         limitText.setTextColor(if (remaining < 0) red else gray)
     }
 
