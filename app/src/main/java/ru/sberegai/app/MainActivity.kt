@@ -109,11 +109,10 @@ ReminderScheduler.schedule(this)
                 View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR or
                 View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
 
-        val compactHome = resources.configuration.screenHeightDp < 900
 
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(10), dp(if (compactHome) 12 else 20), dp(10), dp(if (compactHome) 10 else 16))
+            setPadding(dp(10), dp(20), dp(10), dp(16))
             setBackgroundColor(bgColor)
         }
 
@@ -267,10 +266,10 @@ ReminderScheduler.schedule(this)
             "↓"
         ) { showHistory("expense") }
 
-        cards.addView(incomeCard, LinearLayout.LayoutParams(0, dp(if (compactHome) 120 else 132), 1f).apply {
+        cards.addView(incomeCard, LinearLayout.LayoutParams(0, dp(132), 1f).apply {
             marginEnd = dp(6)
         })
-        cards.addView(expenseCard, LinearLayout.LayoutParams(0, dp(if (compactHome) 120 else 132), 1f).apply {
+        cards.addView(expenseCard, LinearLayout.LayoutParams(0, dp(132), 1f).apply {
             marginStart = dp(6)
         })
         content.addView(cards)
@@ -395,7 +394,7 @@ ReminderScheduler.schedule(this)
 
         val addIncomeButton = TextView(this).apply {
             text = "⊕  Добавить доход"
-            textSize = if (compactHome) 14f else 15f
+            textSize = 15f
             gravity = Gravity.CENTER
             setTextColor(Color.WHITE)
             typeface = Typeface.DEFAULT_BOLD
@@ -405,7 +404,7 @@ ReminderScheduler.schedule(this)
         }
         val addExpenseButton = TextView(this).apply {
             text = "⊖  Добавить расход"
-            textSize = if (compactHome) 14f else 15f
+            textSize = 15f
             gravity = Gravity.CENTER
             setTextColor(Color.WHITE)
             typeface = Typeface.DEFAULT_BOLD
