@@ -16,6 +16,9 @@ import android.view.View
 import android.view.ViewGroup
 import android.view.Window
 import android.widget.*
+import com.google.mlkit.vision.barcode.common.Barcode
+import com.google.mlkit.vision.codescanner.GmsBarcodeScannerOptions
+import com.google.mlkit.vision.codescanner.GmsBarcodeScanning
 import org.json.JSONArray
 import org.json.JSONObject
 import java.text.SimpleDateFormat
@@ -91,7 +94,8 @@ class MainActivity : Activity() {
         var type: String,
         val date: Long,
         var name: String,
-        var category: String = "Прочее"
+        var category: String = "Прочее",
+        var receiptQr: String? = null
     )
 
     private val operations = mutableListOf<Operation>()
@@ -561,7 +565,8 @@ ReminderScheduler.schedule(this)
                             "saving" -> "Пополнение накоплений"
                             else -> "Операция"
                         }),
-                        item.optString("category", "Прочее")
+                        item.optString("category", "Прочее"),
+                        item.optString("receiptQr").takeIf { it.isNotBlank() }
                     )
                 )
             }
@@ -584,6 +589,7 @@ ReminderScheduler.schedule(this)
             item.put("name", operation.name)
 
             item.put("category", operation.category)
+            operation.receiptQr?.let { item.put("receiptQr", it) }
             array.put(item)
         }
 
@@ -592,7 +598,126 @@ ReminderScheduler.schedule(this)
             .apply()
     }
 
-    private fun addOperation(
+private data class FiscalReceiptQr(
+    val raw: String,
+    val dateMillis: Long,
+    val amount: Double,
+    val fiscalDrive: String,
+    val fiscalDocument: String,
+    val fiscalSign: String
+)
+
+private fun parseFiscalReceiptQr(raw: String): FiscalReceiptQr? {
+    return try {
+        val uri = if (raw.startsWith("http://") || raw.startsWith("https://")) {
+            android.net.Uri.parse(raw)
+        } else {
+            android.net.Uri.parse("https://receipt.local/?$raw")
+        }
+
+        val dateText = uri.getQueryParameter("t") ?: return null
+        val sumText = uri.getQueryParameter("s") ?: return null
+        val fiscalDrive = uri.getQueryParameter("fn") ?: return null
+        val fiscalDocument = uri.getQueryParameter("i") ?: return null
+        val fiscalSign = uri.getQueryParameter("fp") ?: return null
+        val operationType = uri.getQueryParameter("n") ?: return null
+
+        if (operationType != "1") return null
+        if (!fiscalDrive.all { it.isDigit() }) return null
+        if (!fiscalDocument.all { it.isDigit() }) return null
+        if (!fiscalSign.all { it.isDigit() }) return null
+
+        val amount = sumText.replace(',', '.').toDoubleOrNull() ?: return null
+        if (amount <= 0) return null
+
+        val formatter = java.text.SimpleDateFormat(
+            "yyyyMMdd'T'HHmm",
+            java.util.Locale.US
+        ).apply {
+            isLenient = false
+        }
+
+        val date = formatter.parse(dateText) ?: return null
+
+        FiscalReceiptQr(
+            raw = raw,
+            dateMillis = date.time,
+            amount = amount,
+            fiscalDrive = fiscalDrive,
+            fiscalDocument = fiscalDocument,
+            fiscalSign = fiscalSign
+        )
+    } catch (e: Exception) {
+        null
+    }
+}
+
+private fun addReceiptOperation(receipt: FiscalReceiptQr) {
+    if (operations.any { it.receiptQr == receipt.raw }) {
+        Toast.makeText(this, "Этот чек уже добавлен", Toast.LENGTH_LONG).show()
+        return
+    }
+
+    operations.add(
+        0,
+        Operation(
+            receipt.amount,
+            "expense",
+            receipt.dateMillis,
+            "Покупка по чеку",
+            "Прочее",
+            receipt.raw
+        )
+    )
+
+    saveOperations()
+    updateScreen()
+
+    Toast.makeText(
+        this,
+        "Чек добавлен: ${"%.2f".format(receipt.amount)} ₽",
+        Toast.LENGTH_LONG
+    ).show()
+}
+private fun startReceiptScanner() {
+    val options = GmsBarcodeScannerOptions.Builder()
+        .setBarcodeFormats(Barcode.FORMAT_QR_CODE)
+        .build()
+
+    val scanner = GmsBarcodeScanning.getClient(this, options)
+
+    scanner.startScan()
+        .addOnSuccessListener { barcode ->
+            val raw = barcode.rawValue
+
+            if (raw.isNullOrBlank()) {
+                Toast.makeText(this, "Не удалось прочитать QR-код", Toast.LENGTH_LONG).show()
+            } else {
+                val receipt = parseFiscalReceiptQr(raw)
+
+                if (receipt == null) {
+                    Toast.makeText(
+                        this,
+                        "Это не распознанный QR-код кассового чека",
+                        Toast.LENGTH_LONG
+                    ).show()
+                } else {
+                    addReceiptOperation(receipt)
+                }
+            }
+        }
+        .addOnCanceledListener {
+            Toast.makeText(this, "Сканирование отменено", Toast.LENGTH_SHORT).show()
+        }
+        .addOnFailureListener {
+            Toast.makeText(
+                this,
+                "Не удалось запустить сканер. Проверь Google Play",
+                Toast.LENGTH_LONG
+            ).show()
+        }
+}
+private fun addOperation(
         amount: Double,
         type: String,
         name: String,
@@ -644,7 +769,7 @@ ReminderScheduler.schedule(this)
                 it.date >= start &&
                 it.date < end
             }
-            .groupBy { it.category.ifBlank { "Прочее" } }
+           .groupBy { it.category.ifBlank { "Прочее" } }
             .mapValues { (_, items) -> items.sumOf { it.amount } }
             .toList()
             .sortedByDescending { it.second }
@@ -1208,7 +1333,7 @@ ReminderScheduler.schedule(this)
                         0 -> showHomeScreen()
                         1 -> {
                             selectNavigationTab(1)
-                            Toast.makeText(this@MainActivity, "QR-код появится позже", Toast.LENGTH_SHORT).show()
+                            startReceiptScanner()
                         }
                         2 -> {
                             selectNavigationTab(2)
@@ -1261,7 +1386,7 @@ ReminderScheduler.schedule(this)
 
         if (operation.type == "expense") {
             val categories = listOf(
-                "Продукты",
+               "Продукты",
                 "Транспорт",
                 "Дом и коммунальные услуги",
                 "Дети",
