@@ -1666,6 +1666,8 @@ private fun addOperation(
             val stack = FrameLayout(this)
             val stackHeight = cardHeight + (loyaltyCards.size - 1) * overlapStep
 
+            val stackCards = mutableListOf<Pair<Int, View>>()
+
             // Добавляем снизу вверх, чтобы новая карта оставалась на переднем плане.
             for (index in loyaltyCards.indices.reversed()) {
                 val card = loyaltyCards[index]
@@ -1765,6 +1767,7 @@ private fun addOperation(
                     topMargin = index * overlapStep
                 }
                 stack.addView(cardView, params)
+                stackCards.add(index to cardView)
             }
 
             val scroll = ScrollView(this).apply {
@@ -1774,6 +1777,38 @@ private fun addOperation(
                     stack,
                     FrameLayout.LayoutParams(-1, stackHeight)
                 )
+            }
+
+            fun updateStackMotion(scrollY: Int) {
+                val viewportHeight = scroll.height
+
+                stackCards.forEach { (cardIndex, view) ->
+                    val cardTop = cardIndex * overlapStep - scrollY
+
+                    if (cardTop < -cardHeight || cardTop > viewportHeight) {
+                        return@forEach
+                    }
+
+                    val distance = (cardTop.toFloat() / dp(500))
+                        .coerceIn(-1f, 1f)
+                    val proximity = 1f - kotlin.math.abs(distance)
+                    val scale = 0.99f + proximity * 0.01f
+
+                    view.cameraDistance = dp(1000).toFloat()
+                    view.scaleX = scale
+                    view.scaleY = scale
+                    view.rotationX = -distance * 1.2f
+                    view.translationZ =
+                        dp(3).toFloat() + proximity * dp(4).toFloat()
+                }
+            }
+
+            scroll.setOnScrollChangeListener { _, _, scrollY, _, _ ->
+                updateStackMotion(scrollY)
+            }
+
+            scroll.post {
+                updateStackMotion(scroll.scrollY)
             }
 
             page.addView(
