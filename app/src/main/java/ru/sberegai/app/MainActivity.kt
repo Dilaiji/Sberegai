@@ -494,7 +494,7 @@ ReminderScheduler.schedule(this)
         }
         homeScroll.addView(
             homeScreen,
-            ScrollView.LayoutParams(-1, -2)
+            ViewGroup.LayoutParams(-1, -2)
         )
 
         screenContainer = FrameLayout(this)
